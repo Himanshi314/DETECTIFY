@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DETECTIFY - Scan History</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 28px;
+        }
+
+        .header-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #f5f5f5;
+            color: #333;
+            border: 2px solid #e0e0e0;
+        }
+
+        .btn-secondary:hover {
+            background: #efefef;
+            border-color: #667eea;
+        }
+
+        .btn-danger {
+            background: #ff6b6b;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #ff5252;
+            transform: translateY(-2px);
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 32px;
+            font-weight: bold;
+            color: #667eea;
+            margin: 10px 0;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .filters {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .filters input,
+        .filters select {
+            padding: 10px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .filters input:focus,
+        .filters select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .history-list {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .history-item {
+            padding: 20px;
+            border-bottom: 1px solid #f0f0f0;
+            display: grid;
+            grid-template-columns: auto 1fr auto;
+            gap: 20px;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+
+        .history-item:hover {
+            background: #f9f9f9;
+        }
+
+        .history-item:last-child {
+            border-bottom: none;
+        }
+
+        .scan-icon {
+            font-size: 36px;
+            min-width: 50px;
+            text-align: center;
+        }
+
+        .scan-details h3 {
+            color: #333;
+            margin-bottom: 8px;
+        }
+
+        .scan-details p {
+            color: #666;
+            font-size: 13px;
+            margin: 4px 0;
+        }
+
+        .scan-type {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-right: 8px;
+        }
+
+        .scan-type.medicine {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .scan-type.currency {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .scan-type.object {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .scan-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .scan-btn {
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .scan-btn-view {
+            background: #667eea;
+            color: white;
+        }
+
+        .scan-btn-view:hover {
+            background: #5568d3;
+        }
+
+        .scan-btn-delete {
+            background: #ff6b6b;
+            color: white;
+        }
+
+        .scan-btn-delete:hover {
+            background: #ff5252;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+
+        .empty-state svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            opacity: 0.3;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h2 {
+            color: #333;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #999;
+        }
+
+        .close-btn:hover {
+            color: #333;
+        }
+
+        .scan-image {
+            width: 100%;
+            border-radius: 12px;
+            margin: 20px 0;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #667eea;
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .history-item {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+
+            .scan-actions {
+                justify-content: flex-end;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div>
+                <h1>📊 Scan History</h1>
+            </div>
+            <div class="header-buttons">
+                <a href="/dashboard" class="btn btn-secondary">← Back to Dashboard</a>
+                <button class="btn btn-danger" onclick="clearAllHistory()">Clear All</button>
+                <a href="/logout" class="btn btn-secondary">Logout</a>
+            </div>
+        </div>
+
+        <!-- Statistics -->
+        <div class="stats" id="stats"></div>
+
+        <!-- Filters -->
+        <div class="filters">
+            <input type="text" id="searchInput" placeholder="Search results..." onkeyup="filterHistory()">
+            <select id="typeFilter" onchange="filterHistory()">
+                <option value="">All Types</option>
+                <option value="medicine">Medicine</option>
+                <option value="currency">Currency</option>
+                <option value="object">Objects</option>
+            </select>
+            <input type="date" id="dateFilter" onchange="filterHistory()">
+        </div>
+
+        <!-- History List -->
+        <div class="history-list" id="historyList">
+            <div class="loading">
+                <div class="spinner"></div>
+                <p>Loading scan history...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scan Detail Modal -->
+    <div class="modal" id="scanModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Scan Details</h2>
+                <button class="close-btn" onclick="closeScanModal()">&times;</button>
+            </div>
+            <div id="scanModalContent"></div>
+        </div>
+    </div>
+
+    <script>
+        let allScans = [];
+
+        async function loadHistory() {
+            try {
+                const response = await fetch('/api/history');
+                const data = await response.json();
+
+                if (data.success) {
+                    allScans = data.scans;
+                    displayStats(data);
+                    displayHistory(allScans);
+                } else {
+                    document.getElementById('historyList').innerHTML = '<div class="empty-state">Failed to load history</div>';
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('historyList').innerHTML = '<div class="empty-state">Error loading history</div>';
+            }
+        }
+
+        function displayStats(data) {
+            const total = data.total_scans;
+            const medicine = allScans.filter(s => s.scan_type === 'medicine').length;
+            const currency = allScans.filter(s => s.scan_type === 'currency').length;
+            const objects = allScans.filter(s => s.scan_type === 'object').length;
+
+            document.getElementById('stats').innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-label">Total Scans</div>
+                    <div class="stat-number">${total}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Medicine Scans</div>
+                    <div class="stat-number">${medicine}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Currency Scans</div>
+                    <div class="stat-number">${currency}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Object Scans</div>
+                    <div class="stat-number">${objects}</div>
+                </div>
+            `;
+        }
+
+        function displayHistory(scans) {
+            if (scans.length === 0) {
+                document.getElementById('historyList').innerHTML = `
+                    <div class="empty-state">
+                        <h3>No scans yet</h3>
+                        <p>Start scanning to see your history</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const html = scans.map(scan => {
+                const date = new Date(scan.timestamp);
+                const icon = scan.scan_type === 'medicine' ? '💊' : scan.scan_type === 'currency' ? '💰' : '🔍';
+                
+                return `
+                    <div class="history-item">
+                        <div class="scan-icon">${icon}</div>
+                        <div class="scan-details">
+                            <h3>${scan.result.substring(0, 50)}...</h3>
+                            <p><span class="scan-type ${scan.scan_type}">${scan.scan_type.toUpperCase()}</span></p>
+                            <p>📅 ${date.toLocaleDateString()} ${date.toLocaleTimeString()}</p>
+                            ${scan.confidence ? `<p>🎯 Confidence: ${(scan.confidence * 100).toFixed(1)}%</p>` : ''}
+                        </div>
+                        <div class="scan-actions">
+                            <button class="scan-btn scan-btn-view" onclick="viewScan(${scan.id})">View</button>
+                            <button class="scan-btn scan-btn-delete" onclick="deleteScan(${scan.id})">Delete</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('historyList').innerHTML = html;
+        }
+
+        function filterHistory() {
+            const search = document.getElementById('searchInput').value.toLowerCase();
+            const typeFilter = document.getElementById('typeFilter').value;
+            const dateFilter = document.getElementById('dateFilter').value;
+
+            const filtered = allScans.filter(scan => {
+                const matchesSearch = scan.result.toLowerCase().includes(search);
+                const matchesType = !typeFilter || scan.scan_type === typeFilter;
+                const matchesDate = !dateFilter || scan.timestamp.startsWith(dateFilter);
+
+                return matchesSearch && matchesType && matchesDate;
+            });
+
+            displayHistory(filtered);
+        }
+
+        async function viewScan(scanId) {
+            try {
+                const response = await fetch(`/api/history/${scanId}`);
+                const scan = await response.json();
+
+                let content = `
+                    <h3>${scan.result}</h3>
+                    <p><strong>Type:</strong> ${scan.scan_type.toUpperCase()}</p>
+                    <p><strong>Date:</strong> ${new Date(scan.timestamp).toLocaleString()}</p>
+                    ${scan.confidence ? `<p><strong>Confidence:</strong> ${(scan.confidence * 100).toFixed(1)}%</p>` : ''}
+                `;
+
+                if (scan.image) {
+                    content += `<img src="data:image/jpeg;base64,${scan.image}" class="scan-image" alt="Scan image">`;
+                }
+
+                document.getElementById('scanModalContent').innerHTML = content;
+                document.getElementById('scanModal').classList.add('active');
+            } catch (error) {
+                alert('Error loading scan details');
+            }
+        }
+
+        function closeScanModal() {
+            document.getElementById('scanModal').classList.remove('active');
+        }
+
+        async function deleteScan(scanId) {
+            if (!confirm('Are you sure you want to delete this scan?')) return;
+
+            try {
+                const response = await fetch(`/api/history/delete/${scanId}`, { method: 'DELETE' });
+                const data = await response.json();
+
+                if (data.success) {
+                    allScans = allScans.filter(s => s.id !== scanId);
+                    filterHistory();
+                } else {
+                    alert('Error deleting scan');
+                }
+            } catch (error) {
+                alert('Error deleting scan');
+            }
+        }
+
+        async function clearAllHistory() {
+            if (!confirm('Are you sure you want to clear all scan history? This cannot be undone.')) return;
+
+            try {
+                const response = await fetch('/api/history/clear', { method: 'POST' });
+                const data = await response.json();
+
+                if (data.success) {
+                    allScans = [];
+                    displayHistory([]);
+                    displayStats({ total_scans: 0 });
+                } else {
+                    alert('Error clearing history');
+                }
+            } catch (error) {
+                alert('Error clearing history');
+            }
+        }
+
+        // Close modal when clicking outside
+        document.getElementById('scanModal').addEventListener('click', function(event) {
+            if (event.target === this) {
+                closeScanModal();
+            }
+        });
+
+        // Load history on page load
+        loadHistory();
+    </script>
+</body>
+</html>

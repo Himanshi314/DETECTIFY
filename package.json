@@ -1,0 +1,9 @@
+{
+  "name": "detectify-app",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "python RUN_APP.py",
+    "start": "python RUN_APP.py"
+  }
+}

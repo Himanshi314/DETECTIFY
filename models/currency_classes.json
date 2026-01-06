@@ -1,0 +1,27 @@
+{
+  "0": {
+    "denomination": 2000,
+    "symbol": "\u20b92000",
+    "color": "maroon"
+  },
+  "1": {
+    "denomination": 500,
+    "symbol": "\u20b9500",
+    "color": "green"
+  },
+  "2": {
+    "denomination": 200,
+    "symbol": "\u20b9200",
+    "color": "yellow"
+  },
+  "3": {
+    "denomination": 100,
+    "symbol": "\u20b9100",
+    "color": "light-green"
+  },
+  "4": {
+    "denomination": 50,
+    "symbol": "\u20b950",
+    "color": "purple"
+  }
+}
