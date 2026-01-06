@@ -1,0 +1,1605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DETECTIFY Helper Dashboard</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .logo {
+            font-size: 28px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-logout {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid white;
+            color: white;
+            padding: 8px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            font-size: 14px;
+        }
+
+        .btn-logout:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: #10b981;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-content {
+            font-size: 14px;
+            color: #666;
+            line-height: 1.6;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-decoration: none;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(16, 185, 129, 0.4);
+        }
+
+        .btn-small {
+            padding: 8px 16px;
+            font-size: 13px;
+            margin-right: 10px;
+        }
+
+        .btn-link-senior {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            width: 100%;
+            margin-top: 15px;
+        }
+
+        .btn-link-senior:hover {
+            box-shadow: 0 5px 15px rgba(59, 130, 246, 0.4);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background: white;
+            margin: 5% auto;
+            padding: 30px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 600px;
+            box-shadow: 0 5px 30px rgba(0, 0, 0, 0.3);
+            animation: slideIn 0.3s ease;
+            pointer-events: auto;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .modal-title {
+            font-size: 22px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .close {
+            font-size: 28px;
+            cursor: pointer;
+            color: #999;
+            transition: color 0.3s ease;
+        }
+
+        .close:hover {
+            color: #333;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: #333;
+            font-size: 14px;
+        }
+
+        input,
+        select,
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+            transition: all 0.3s ease;
+        }
+
+        input:focus,
+        select:focus,
+        textarea:focus {
+            outline: none;
+            border-color: #10b981;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            display: none;
+            animation: slideIn 0.3s ease;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        .message.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+            display: block;
+        }
+
+        .seniors-list {
+            margin-top: 20px;
+        }
+
+        .senior-item {
+            background: #f9f9f9;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+
+        .senior-item:hover {
+            background: #f0f0f0;
+            border-color: #10b981;
+        }
+
+        .senior-info {
+            flex: 1;
+        }
+
+        .senior-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .senior-details {
+            font-size: 13px;
+            color: #666;
+        }
+
+        .senior-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        .badge-active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .badge-pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-number {
+            font-size: 32px;
+            font-weight: bold;
+            color: #10b981;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 13px;
+            color: #666;
+        }
+
+        .verification-steps {
+            margin-top: 20px;
+        }
+
+        .step {
+            padding: 15px;
+            background: #f9f9f9;
+            border-left: 4px solid #10b981;
+            margin-bottom: 15px;
+            border-radius: 4px;
+        }
+
+        .step-number {
+            background: #10b981;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        .step-title {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .step-description {
+            font-size: 13px;
+            color: #666;
+        }
+
+        .verification-question {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+
+        .verification-question p {
+            margin-bottom: 10px;
+            font-weight: 500;
+        }
+
+        .profile-section {
+            display: none;
+        }
+
+        .profile-section.active {
+            display: block;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .header {
+                flex-direction: column;
+                gap: 15px;
+                align-items: flex-start;
+            }
+
+            .header-right {
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .modal-content {
+                width: 95%;
+                margin: 20% auto;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="header">
+        <div class="header-left">
+            <div class="logo">
+                <i class="fas fa-hospital-user"></i>
+                DETECTIFY Helper
+            </div>
+        </div>
+        <div class="header-right">
+            <div class="user-info">
+                <i class="fas fa-user-circle"></i>
+                <span id="helperName">Helper</span>
+            </div>
+            <a href="/helper-logout" class="btn-logout">Logout</a>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="container">
+        <!-- Statistics -->
+        <div class="stats">
+            <div class="stat-card">
+                <div class="stat-number" id="seniorCount">0</div>
+                <div class="stat-label">Active Seniors</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="pendingCount">0</div>
+                <div class="stat-label">Pending Requests</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="ratingCount">0</div>
+                <div class="stat-label">Your Rating</div>
+            </div>
+        </div>
+
+        <!-- Main Dashboard Grid -->
+        <div class="dashboard-grid">
+            <!-- Profile Card -->
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-user-edit"></i>
+                    My Profile
+                </div>
+                <div class="card-content">
+                    <p><strong>Experience:</strong> <span id="experience">Not specified</span></p>
+                    <p><strong>Status:</strong> <span id="verifyStatus">Pending Verification</span></p>
+                    <p><strong>Rating:</strong> <span id="ratingDisplay">—</span></p>
+                    <button class="btn btn-small" onclick="openProfileModal()">
+                        <i class="fas fa-edit"></i> Edit Profile
+                    </button>
+                </div>
+            </div>
+
+            <!-- Set Home Location Card -->
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-map"></i>
+                    Map & Location
+                </div>
+                <div class="card-content">
+                    <p>Manage location settings, track seniors, and set safe zones.</p>
+                    <button class="btn btn-link-senior" onclick="openMapModal()">
+                        <i class="fas fa-map-marked-alt"></i> Manage Map
+                    </button>
+                </div>
+            </div>
+
+            <!-- Link Senior Card -->
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-link"></i>
+                    Link Senior
+                </div>
+                <div class="card-content">
+                    <p>Connect with senior citizens to manage their care and health monitoring.</p>
+                    <button class="btn btn-link-senior" onclick="openLinkModal()">
+                        <i class="fas fa-plus-circle"></i> Link New Senior
+                    </button>
+                </div>
+            </div>
+
+            <!-- Medicine Reminder Card -->
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-pills"></i>
+                    Medicine Reminders
+                </div>
+                <div class="card-content">
+                    <p>Set up and manage medicine reminders for seniors.</p>
+                    <button class="btn btn-link-senior" onclick="openMedicineReminderModal()">
+                        <i class="fas fa-clock"></i> Configure
+                    </button>
+                </div>
+            </div>
+
+            <!-- Assigned Seniors Card -->
+            <div class="card">
+                <div class="card-title">
+                    <i class="fas fa-users"></i>
+                    Assigned Seniors
+                </div>
+                <div id="assignedSeniorsPreview" class="card-content">
+                    <p>No seniors assigned yet</p>
+                </div>
+                <button class="btn btn-small" onclick="scrollToSeniors()" style="width: 100%; margin-top: 10px;">
+                    View All
+                </button>
+            </div>
+        </div>
+
+        <!-- Seniors List Section -->
+        <div class="card" id="seniorsSection">
+            <div class="card-title">
+                <i class="fas fa-list"></i>
+                Seniors Under Your Care
+            </div>
+            <div id="seniorsList" class="seniors-list">
+                <p style="color: #999;">No seniors assigned yet. <a href="#" onclick="openLinkModal(); return false;">Link your first senior</a></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ MODALS ============ -->
+
+    <!-- Profile Edit Modal -->
+    <div id="profileModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Edit Your Profile</h2>
+                <span class="close" onclick="closeModal('profileModal')">&times;</span>
+            </div>
+            
+            <div id="profileMessage"></div>
+
+            <form onsubmit="saveProfile(event)">
+                <div class="form-group">
+                    <label for="fullName">Full Name</label>
+                    <input type="text" id="fullName" placeholder="Your full name">
+                </div>
+
+                <div class="form-group">
+                    <label for="phone">Phone Number</label>
+                    <input type="tel" id="phone" placeholder="Your phone number">
+                </div>
+
+                <div class="form-group">
+                    <label for="experience">Years of Experience</label>
+                    <input type="number" id="experience" min="0" placeholder="Years of experience">
+                </div>
+
+                <div class="form-group">
+                    <label for="specialization">Specialization</label>
+                    <input type="text" id="specialization" placeholder="e.g., Elderly care, Dementia care">
+                </div>
+
+                <div class="form-group">
+                    <label for="languages">Languages Spoken (comma-separated)</label>
+                    <input type="text" id="languages" placeholder="e.g., English, Spanish, Hindi">
+                </div>
+
+                <div class="form-group">
+                    <label for="availability">Availability</label>
+                    <input type="text" id="availability" placeholder="e.g., Monday-Friday 9AM-5PM">
+                </div>
+
+                <div class="form-group">
+                    <label for="bio">Bio/About You</label>
+                    <textarea id="bio" rows="4" placeholder="Tell seniors about yourself..."></textarea>
+                </div>
+
+                <button type="submit" class="btn" style="width: 100%;">
+                    <i class="fas fa-save"></i> Save Profile
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Link Senior Modal -->
+    <div id="linkModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Link With Senior Citizen</h2>
+                <span class="close" onclick="closeModal('linkModal')">&times;</span>
+            </div>
+
+            <div id="linkMessage"></div>
+
+            <!-- Step 1: Enter Senior Details -->
+            <div id="step1" class="profile-section active">
+                <h3 style="margin-bottom: 20px; color: #10b981;">Step 1: Find Senior</h3>
+                
+                <div class="form-group">
+                    <label for="seniorUsername">Senior's Username</label>
+                    <input type="text" id="seniorUsername" placeholder="Enter senior citizen's username">
+                    <small style="color: #666; margin-top: 5px; display: block;">Ask them for their username from their senior account</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="relationshipType">Your Relationship</label>
+                    <select id="relationshipType">
+                        <option value="">Select relationship type</option>
+                        <option value="Son">Son</option>
+                        <option value="Daughter">Daughter</option>
+                        <option value="Spouse">Spouse</option>
+                        <option value="Grandson">Grandson</option>
+                        <option value="Granddaughter">Granddaughter</option>
+                        <option value="Nurse">Nurse</option>
+                        <option value="Professional Caregiver">Professional Caregiver</option>
+                        <option value="Friend">Friend</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+
+                <button class="btn" onclick="validateSenior()" style="width: 100%;">
+                    <i class="fas fa-search"></i> Find Senior
+                </button>
+            </div>
+
+            <!-- Step 2: Verification -->
+            <div id="step2" class="profile-section" style="display: none;">
+                <h3 style="margin-bottom: 20px; color: #10b981;">Step 2: Verify Senior Identity</h3>
+                
+                <p style="margin-bottom: 15px; color: #666;">Answer these questions to verify you know this senior:</p>
+
+                <div id="verificationQuestions"></div>
+
+                <button class="btn" onclick="goBackStep1()" style="width: 100%; margin-top: 20px; background: #999;">
+                    <i class="fas fa-arrow-left"></i> Back
+                </button>
+            </div>
+
+            <!-- Step 3: Confirmation -->
+            <div id="step3" class="profile-section" style="display: none;">
+                <h3 style="margin-bottom: 20px; color: #10b981;">Step 3: Confirmation</h3>
+                
+                <div style="background: #f0f9ff; padding: 20px; border-radius: 8px; border-left: 4px solid #10b981; margin-bottom: 20px;">
+                    <p style="margin-bottom: 10px;"><strong>Senior Found:</strong> <span id="confirmSeniorName"></span></p>
+                    <p style="margin-bottom: 10px;"><strong>Relationship:</strong> <span id="confirmRelationship"></span></p>
+                    <p style="color: #666; font-size: 13px;">A request will be sent to the senior. They will need to approve before the link is activated.</p>
+                </div>
+
+                <button class="btn" onclick="completeLinking()" style="width: 100%;">
+                    <i class="fas fa-check-circle"></i> Complete Linking
+                </button>
+
+                <button class="btn" onclick="goBackStep1()" style="width: 100%; margin-top: 10px; background: #999;">
+                    <i class="fas fa-times-circle"></i> Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Map & Location Modal (Combined) -->
+    <div id="mapModal" class="modal">
+        <div class="modal-content" style="max-width: 900px;">
+            <div class="modal-header">
+                <h2 class="modal-title">Map & Location Management</h2>
+                <span class="close" onclick="closeModal('mapModal')">&times;</span>
+            </div>
+            
+            <div id="mapMessage"></div>
+
+            <!-- Tabs for different sections -->
+            <div style="display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #eee;">
+                <button type="button" class="tab-btn active" onclick="switchMapTab('homeTab')" style="padding: 10px 20px; border: none; background: none; cursor: pointer; border-bottom: 3px solid #10b981; color: #10b981; font-weight: bold;">
+                    <i class="fas fa-home"></i> Home Location
+                </button>
+                <button type="button" class="tab-btn" onclick="switchMapTab('trackingTab')" style="padding: 10px 20px; border: none; background: none; cursor: pointer; border-bottom: 3px solid transparent; color: #666; font-weight: bold;">
+                    <i class="fas fa-map-location-dot"></i> Live Tracking
+                </button>
+                <button type="button" class="tab-btn" onclick="switchMapTab('radiusTab')" style="padding: 10px 20px; border: none; background: none; cursor: pointer; border-bottom: 3px solid transparent; color: #666; font-weight: bold;">
+                    <i class="fas fa-circle-notch"></i> Safe Zones
+                </button>
+            </div>
+
+            <!-- Home Location Tab -->
+            <div id="homeTab" class="map-tab active">
+                <form onsubmit="saveHomeLocation(event)">
+                    <div class="form-group">
+                        <label for="homeAddress">Address</label>
+                        <input type="text" id="homeAddress" placeholder="Enter your home address" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="homeCity">City</label>
+                        <input type="text" id="homeCity" placeholder="City" required>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                        <div class="form-group">
+                            <label for="homeLatitude">Latitude</label>
+                            <input type="number" id="homeLatitude" placeholder="e.g., 28.7041" step="0.0001" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="homeLongitude">Longitude</label>
+                            <input type="number" id="homeLongitude" placeholder="e.g., 77.1025" step="0.0001" required>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn" style="width: 100%;">
+                        <i class="fas fa-save"></i> Save Home Location
+                    </button>
+                </form>
+            </div>
+
+            <!-- Live Tracking Tab -->
+            <div id="trackingTab" class="map-tab" style="display: none;">
+                <div class="form-group">
+                    <label for="seniorToTrack">Select Senior</label>
+                    <select id="seniorToTrack">
+                        <option value="">Choose a senior to track</option>
+                    </select>
+                </div>
+
+                <div id="trackingMapContainer" style="width: 100%; height: 400px; border-radius: 8px; background: #f0f0f0; margin: 20px 0; display: flex; align-items: center; justify-content: center;">
+                    <p style="color: #999;">Map will load here</p>
+                </div>
+
+                <div style="display: flex; gap: 10px;">
+                    <button type="button" class="btn" onclick="startLiveTracking()" style="flex: 1;">
+                        <i class="fas fa-play"></i> Start Tracking
+                    </button>
+                    <button type="button" class="btn" onclick="stopLiveTracking()" style="flex: 1; background: #999;">
+                        <i class="fas fa-stop"></i> Stop Tracking
+                    </button>
+                </div>
+            </div>
+
+            <!-- Safe Zones Tab -->
+            <div id="radiusTab" class="map-tab" style="display: none;">
+                <div class="form-group">
+                    <label for="seniorForRadius">Select Senior</label>
+                    <select id="seniorForRadius">
+                        <option value="">Choose a senior</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="radiusName">Zone Name</label>
+                    <input type="text" id="radiusName" placeholder="e.g., Home, Workplace, Hospital" required>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+                    <div class="form-group">
+                        <label for="radiusLatitude">Latitude</label>
+                        <input type="number" id="radiusLatitude" placeholder="e.g., 28.7041" step="0.0001" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="radiusLongitude">Longitude</label>
+                        <input type="number" id="radiusLongitude" placeholder="e.g., 77.1025" step="0.0001" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="radiusDistance">Radius (in meters)</label>
+                    <input type="number" id="radiusDistance" placeholder="e.g., 500" min="100" required>
+                </div>
+
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 10px;">
+                        <input type="checkbox" id="enableAlert" checked>
+                        <span>Enable alerts when senior leaves this zone</span>
+                    </label>
+                </div>
+
+                <button type="button" class="btn" onclick="saveSafeRadius(event)" style="width: 100%; margin-bottom: 20px;">
+                    <i class="fas fa-plus-circle"></i> Add Safe Zone
+                </button>
+
+                <div id="safeZonesList">
+                    <h4>Existing Safe Zones</h4>
+                    <div id="zonesList"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Medicine Reminder Modal -->
+    <div id="medicineReminderModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title">Medicine Reminders</h2>
+                <span class="close" onclick="closeModal('medicineReminderModal')">&times;</span>
+            </div>
+            
+            <div id="medicineMessage"></div>
+
+            <div class="form-group">
+                <label for="seniorForMedicine">Select Senior</label>
+                <select id="seniorForMedicine">
+                    <option value="">Choose a senior</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="medicineName">Medicine Name</label>
+                <input type="text" id="medicineName" placeholder="e.g., Aspirin, Metformin" required>
+            </div>
+
+            <div class="form-group">
+                <label for="medicineDosage">Dosage</label>
+                <input type="text" id="medicineDosage" placeholder="e.g., 500mg, 2 tablets" required>
+            </div>
+
+            <div class="form-group">
+                <label for="medicineFrequency">Frequency</label>
+                <select id="medicineFrequency" required>
+                    <option value="">Select frequency</option>
+                    <option value="Once daily">Once daily</option>
+                    <option value="Twice daily">Twice daily</option>
+                    <option value="Three times daily">Three times daily</option>
+                    <option value="Every 4 hours">Every 4 hours</option>
+                    <option value="Every 6 hours">Every 6 hours</option>
+                    <option value="Every 8 hours">Every 8 hours</option>
+                    <option value="Every 12 hours">Every 12 hours</option>
+                    <option value="As needed">As needed</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="medicineTime">Reminder Time</label>
+                <input type="time" id="medicineTime" required>
+            </div>
+
+            <div class="form-group">
+                <label for="medicineNotes">Notes (Optional)</label>
+                <textarea id="medicineNotes" rows="3" placeholder="e.g., Take with food, Side effects to watch for"></textarea>
+            </div>
+
+            <button class="btn" onclick="saveMedicineReminder(event)" style="width: 100%;">
+                <i class="fas fa-plus-circle"></i> Add Reminder
+            </button>
+
+            <div id="medicineRemindersList" style="margin-top: 20px;">
+                <h4>Scheduled Reminders</h4>
+                <div id="remindersList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script -->
+    <script>
+        let currentSenior = null;
+        let currentVerificationStep = 0;
+
+        // Load helper profile on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadHelperProfile();
+            loadAssignedSeniors();
+            loadPendingLinks();
+        });
+
+        function showMessage(message, type, elementId = 'linkMessage') {
+            const element = document.getElementById(elementId);
+            element.innerHTML = `<div class="message ${type}">${message}</div>`;
+            setTimeout(() => {
+                element.innerHTML = '';
+            }, 5000);
+        }
+
+        async function loadHelperProfile() {
+            try {
+                const response = await fetch('/api/helper/profile');
+                if (!response.ok) throw new Error('Not logged in');
+                
+                const data = await response.json();
+                if (data.success) {
+                    document.getElementById('helperName').textContent = data.helper.full_name || data.helper.username;
+                    
+                    const profile = data.profile;
+                    if (profile && profile.id) {
+                        document.getElementById('experience').textContent = profile.years_of_experience || 'Not specified';
+                        document.getElementById('ratingDisplay').textContent = profile.average_rating ? profile.average_rating.toFixed(1) : '—';
+                        document.getElementById('ratingCount').textContent = profile.average_rating ? profile.average_rating.toFixed(1) : '—';
+                        
+                        // Fill form
+                        document.getElementById('fullName').value = data.helper.full_name || '';
+                        document.getElementById('phone').value = data.helper.phone || '';
+                        document.getElementById('experience').value = profile.years_of_experience || '';
+                        document.getElementById('specialization').value = profile.specialization || '';
+                        document.getElementById('bio').value = profile.bio || '';
+                        if (profile.languages_spoken && profile.languages_spoken.length) {
+                            document.getElementById('languages').value = profile.languages_spoken.join(', ');
+                        }
+                        document.getElementById('availability').value = profile.availability || '';
+                    }
+                }
+            } catch (error) {
+                console.log('Need to log in');
+            }
+        }
+
+        async function loadAssignedSeniors() {
+            try {
+                const response = await fetch('/api/helper/seniors');
+                const data = await response.json();
+                
+                if (data.success && data.seniors.length > 0) {
+                    document.getElementById('seniorCount').textContent = data.count;
+                    
+                    let html = '';
+                    data.seniors.forEach(senior => {
+                        html += `
+                            <div class="senior-item">
+                                <div class="senior-info">
+                                    <div class="senior-name">${senior.username}
+                                        <span class="badge badge-active">Active</span>
+                                    </div>
+                                    <div class="senior-details">
+                                        <i class="fas fa-phone"></i> ${senior.phone || 'N/A'} | 
+                                        <i class="fas fa-birthday-cake"></i> Age: ${senior.age || 'N/A'}
+                                    </div>
+                                    <div class="senior-details" style="margin-top: 5px;">
+                                        <strong>Role:</strong> ${senior.link_info.relationship_type}
+                                    </div>
+                                </div>
+                                <div class="senior-actions">
+                                    <button class="btn btn-small" onclick="viewSeniorDetails(${senior.id})">
+                                        <i class="fas fa-eye"></i> View
+                                    </button>
+                                    <button class="btn btn-small" style="background: #e74c3c;" onclick="unlinkSenior(${senior.link_info.id})">
+                                        <i class="fas fa-unlink"></i> Unlink
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    
+                    document.getElementById('seniorsList').innerHTML = html;
+                    document.getElementById('assignedSeniorsPreview').innerHTML = `
+                        <p><strong>${data.count}</strong> senior(s) assigned</p>
+                        <small style="color: #999;">Click "View All" to manage their details</small>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error loading seniors:', error);
+            }
+        }
+
+        async function loadPendingLinks() {
+            try {
+                const response = await fetch('/api/helper/pending-links');
+                const data = await response.json();
+                
+                if (data.success && data.count > 0) {
+                    document.getElementById('pendingCount').textContent = data.count;
+                }
+            } catch (error) {
+                console.error('Error loading pending links:', error);
+            }
+        }
+
+        function openProfileModal() {
+            document.getElementById('profileModal').style.display = 'block';
+            console.log('Profile modal opened');
+        }
+
+        function openLinkModal() {
+            document.getElementById('linkModal').style.display = 'block';
+            document.getElementById('step1').classList.add('active');
+            document.getElementById('step2').classList.remove('active');
+            document.getElementById('step3').classList.remove('active');
+            console.log('Link modal opened');
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = 'none';
+            console.log('Modal closed:', modalId);
+        }
+
+        // Prevent clicks inside modal from closing it
+        document.addEventListener('DOMContentLoaded', function() {
+            const modals = document.querySelectorAll('.modal-content');
+            modals.forEach(modal => {
+                // Stop propagation on the modal content itself
+                modal.addEventListener('click', function(event) {
+                    event.stopPropagation();
+                });
+                
+                // Also add to all form elements inside modal
+                const inputs = modal.querySelectorAll('input, select, textarea, button, label');
+                inputs.forEach(input => {
+                    input.addEventListener('click', function(event) {
+                        event.stopPropagation();
+                    });
+                });
+            });
+            
+            // Setup window click handler for closing modals
+            window.addEventListener('click', function(event) {
+                // Only close if clicking directly on the modal background, not on content
+                if (event.target.classList.contains('modal')) {
+                    event.target.style.display = 'none';
+                }
+            });
+        });
+        
+        // Fallback handler if DOMContentLoaded already fired
+        window.onclick = function(event) {
+            // Only close if clicking directly on the modal background, not on content
+            if (event.target.classList.contains('modal')) {
+                event.target.style.display = 'none';
+            }
+        }
+
+        async function validateSenior() {
+            const seniorUsername = document.getElementById('seniorUsername').value.trim();
+            
+            if (!seniorUsername) {
+                showMessage('Please enter senior username', 'error');
+                return;
+            }
+
+            try {
+                // Verify senior exists
+                const response = await fetch('/api/helper/verify-senior', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ senior_username: seniorUsername })
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    currentSenior = seniorUsername;
+                    document.getElementById('confirmSeniorName').textContent = seniorUsername;
+                    document.getElementById('confirmRelationship').textContent = document.getElementById('relationshipType').value;
+                    
+                    // Show verification questions
+                    showVerificationQuestions(data.questions);
+                    
+                    // Move to step 2
+                    document.getElementById('step1').classList.remove('active');
+                    document.getElementById('step2').classList.add('active');
+                    showMessage('Senior found! Please answer the verification questions.', 'info');
+                } else {
+                    showMessage(data.message || 'Senior not found', 'error');
+                }
+            } catch (error) {
+                showMessage('Error: ' + error.message, 'error');
+            }
+        }
+
+        function showVerificationQuestions(questions) {
+            const container = document.getElementById('verificationQuestions');
+            let html = '';
+            
+            questions.forEach((q, index) => {
+                html += `
+                    <div class="verification-question">
+                        <p>${index + 1}. ${q.question}</p>
+                        <input type="text" id="answer${q.id}" placeholder="Your answer" data-question-id="${q.id}">
+                    </div>
+                `;
+            });
+            
+            html += `<button class="btn" onclick="verifyAnswers()" style="width: 100%; margin-top: 20px;">
+                <i class="fas fa-check"></i> Verify Answers
+            </button>`;
+            
+            container.innerHTML = html;
+        }
+
+        async function verifyAnswers() {
+            const answers = document.querySelectorAll('[data-question-id]');
+            let verified = 0;
+
+            for (let answer of answers) {
+                const questionId = answer.dataset.questionId;
+                const value = answer.value.trim();
+                
+                if (!value) {
+                    showMessage('Please answer all questions', 'error');
+                    return;
+                }
+
+                try {
+                    const response = await fetch('/api/helper/verify-answer', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            senior_username: currentSenior,
+                            question_id: parseInt(questionId),
+                            answer: value
+                        })
+                    });
+
+                    const data = await response.json();
+                    if (data.success) {
+                        verified++;
+                        answer.style.borderColor = '#10b981';
+                    } else {
+                        answer.style.borderColor = '#e74c3c';
+                    }
+                } catch (error) {
+                    console.error('Verification error:', error);
+                }
+            }
+
+            if (verified === answers.length) {
+                showMessage('All answers verified! Proceeding to confirmation...', 'success');
+                setTimeout(() => {
+                    document.getElementById('step2').classList.remove('active');
+                    document.getElementById('step3').classList.add('active');
+                }, 1500);
+            } else {
+                showMessage(`${verified}/${answers.length} answers verified. Please correct the others.`, 'error');
+            }
+        }
+
+        async function completeLinking() {
+            try {
+                const response = await fetch('/api/helper/link-senior', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        senior_username: currentSenior,
+                        relationship_type: document.getElementById('relationshipType').value,
+                        responsibility_level: 'secondary'
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    showMessage('Senior linked successfully! Awaiting their confirmation.', 'success');
+                    setTimeout(() => {
+                        closeModal('linkModal');
+                        loadAssignedSeniors();
+                        loadPendingLinks();
+                    }, 2000);
+                } else {
+                    showMessage(data.message || 'Error linking senior', 'error');
+                }
+            } catch (error) {
+                showMessage('Error: ' + error.message, 'error');
+            }
+        }
+
+        function goBackStep1() {
+            document.getElementById('step1').classList.add('active');
+            document.getElementById('step2').classList.remove('active');
+            document.getElementById('step3').classList.remove('active');
+            document.getElementById('seniorUsername').value = '';
+            document.getElementById('relationshipType').value = '';
+        }
+
+        async function saveProfile(event) {
+            event.preventDefault();
+            
+            const profileData = {
+                full_name: document.getElementById('fullName').value,
+                phone: document.getElementById('phone').value,
+                years_of_experience: parseInt(document.getElementById('experience').value) || 0,
+                specialization: document.getElementById('specialization').value,
+                languages_spoken: document.getElementById('languages').value.split(',').map(l => l.trim()).filter(l => l),
+                availability: document.getElementById('availability').value,
+                bio: document.getElementById('bio').value
+            };
+
+            try {
+                const response = await fetch('/api/helper/profile', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(profileData)
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    showMessage('Profile updated successfully!', 'success', 'profileMessage');
+                    setTimeout(() => {
+                        closeModal('profileModal');
+                        loadHelperProfile();
+                    }, 1500);
+                } else {
+                    showMessage(data.message || 'Error updating profile', 'error', 'profileMessage');
+                }
+            } catch (error) {
+                showMessage('Error: ' + error.message, 'error', 'profileMessage');
+            }
+        }
+
+        async function unlinkSenior(linkId) {
+            if (confirm('Are you sure you want to unlink this senior?')) {
+                try {
+                    const response = await fetch(`/api/helper/unlink-senior/${linkId}`, {
+                        method: 'DELETE'
+                    });
+
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        showMessage('Senior unlinked successfully', 'success');
+                        loadAssignedSeniors();
+                    } else {
+                        showMessage(data.message || 'Error unlinking senior', 'error');
+                    }
+                } catch (error) {
+                    showMessage('Error: ' + error.message, 'error');
+                }
+            }
+        }
+
+        function scrollToSeniors() {
+            document.getElementById('seniorsSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function viewSeniorDetails(seniorId) {
+            // This would open a detailed view of the senior
+            alert('Senior details view coming soon! Senior ID: ' + seniorId);
+        }
+
+        // ==================== MAP & LOCATION (COMBINED) ====================
+        function openMapModal() {
+            document.getElementById('mapModal').style.display = 'block';
+            loadSeniorsForTracking();
+            loadSeniorsForRadius();
+            loadSafeZones();
+            console.log('Map modal opened');
+        }
+
+        function switchMapTab(tabName) {
+            // Hide all tabs
+            const tabs = document.querySelectorAll('.map-tab');
+            tabs.forEach(tab => tab.style.display = 'none');
+            
+            // Remove active class from all buttons
+            const buttons = document.querySelectorAll('.tab-btn');
+            buttons.forEach(btn => {
+                btn.style.borderBottomColor = 'transparent';
+                btn.style.color = '#666';
+            });
+            
+            // Show selected tab
+            document.getElementById(tabName).style.display = 'block';
+            
+            // Add active class to clicked button
+            event.target.closest('.tab-btn').style.borderBottomColor = '#10b981';
+            event.target.closest('.tab-btn').style.color = '#10b981';
+        }
+
+        // ==================== SET HOME LOCATION ====================
+        function openSetHomeModal() {
+            openMapModal();
+            switchMapTabDirect('homeTab');
+        }
+
+        function switchMapTabDirect(tabName) {
+            const tabs = document.querySelectorAll('.map-tab');
+            tabs.forEach(tab => tab.style.display = 'none');
+            document.getElementById(tabName).style.display = 'block';
+        }
+
+        async function saveHomeLocation(event) {
+            event.preventDefault();
+            
+            const homeData = {
+                address: document.getElementById('homeAddress').value,
+                city: document.getElementById('homeCity').value,
+                latitude: parseFloat(document.getElementById('homeLatitude').value),
+                longitude: parseFloat(document.getElementById('homeLongitude').value)
+            };
+
+            try {
+                const response = await fetch('/api/helper/set-home-location', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(homeData)
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    showMessage('Home location saved successfully!', 'success', 'homeMessage');
+                    setTimeout(() => {
+                        closeModal('setHomeModal');
+                        document.getElementById('homeAddress').value = '';
+                        document.getElementById('homeCity').value = '';
+                        document.getElementById('homeLatitude').value = '';
+                        document.getElementById('homeLongitude').value = '';
+                    }, 1500);
+                } else {
+                    showMessage(data.message || 'Error saving home location', 'error', 'homeMessage');
+                }
+            } catch (error) {
+                showMessage('Error: ' + error.message, 'error', 'homeMessage');
+            }
+        }
+
+        // ==================== LIVE TRACKING ====================
+        function openLiveTrackingModal() {
+            openMapModal();
+            switchMapTabDirect('trackingTab');
+        }
+
+        async function loadSeniorsForTracking() {
+            try {
+                const response = await fetch('/api/helper/seniors');
+                const data = await response.json();
+                
+                if (data.success) {
+                    let options = '<option value="">Choose a senior to track</option>';
+                    data.seniors.forEach(senior => {
+                        options += `<option value="${senior.id}">${senior.username}</option>`;
+                    });
+                    document.getElementById('seniorToTrack').innerHTML = options;
+                }
+            } catch (error) {
+                console.error('Error loading seniors:', error);
+            }
+        }
+
+        function startLiveTracking() {
+            const seniorId = document.getElementById('seniorToTrack').value;
+            if (!seniorId) {
+                showMessage('Please select a senior first', 'error', 'trackingMessage');
+                return;
+            }
+            showMessage('Live tracking started for selected senior...', 'success', 'trackingMessage');
+            console.log('Live tracking started for senior:', seniorId);
+        }
+
+        function stopLiveTracking() {
+            showMessage('Live tracking stopped', 'info', 'trackingMessage');
+            console.log('Live tracking stopped');
+        }
+
+        // ==================== SAFE RADIUS ====================
+        function openSafeRadiusModal() {
+            openMapModal();
+            switchMapTabDirect('radiusTab');
+        }
+
+        async function loadSeniorsForRadius() {
+            try {
+                const response = await fetch('/api/helper/seniors');
+                const data = await response.json();
+                
+                if (data.success) {
+                    let options = '<option value="">Choose a senior</option>';
+                    data.seniors.forEach(senior => {
+                        options += `<option value="${senior.id}">${senior.username}</option>`;
+                    });
+                    document.getElementById('seniorForRadius').innerHTML = options;
+                }
+            } catch (error) {
+                console.error('Error loading seniors:', error);
+            }
+        }
+
+        async function loadSafeZones() {
+            try {
+                const response = await fetch('/api/helper/safe-zones');
+                const data = await response.json();
+                
+                if (data.success && data.zones.length > 0) {
+                    let html = '';
+                    data.zones.forEach(zone => {
+                        html += `
+                            <div style="background: #f5f5f5; padding: 10px; border-radius: 6px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                                <div>
+                                    <strong>${zone.name}</strong><br>
+                                    <small style="color: #666;">Radius: ${zone.radius}m | Senior: ${zone.senior_name}</small>
+                                </div>
+                                <button class="btn btn-small" style="background: #e74c3c;" onclick="deleteSafeZone(${zone.id})">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        `;
+                    });
+                    document.getElementById('zonesList').innerHTML = html;
+                } else {
+                    document.getElementById('zonesList').innerHTML = '<p style="color: #999;">No safe zones created yet</p>';
+                }
+            } catch (error) {
+                console.error('Error loading safe zones:', error);
+            }
+        }
+
+        async function saveSafeRadius(event) {
+            event.preventDefault();
+            
+            const radiusData = {
+                senior_id: document.getElementById('seniorForRadius').value,
+                name: document.getElementById('radiusName').value,
+                latitude: parseFloat(document.getElementById('radiusLatitude').value),
+                longitude: parseFloat(document.getElementById('radiusLongitude').value),
+                radius: parseInt(document.getElementById('radiusDistance').value),
+                enable_alert: document.getElementById('enableAlert').checked
+            };
+
+            if (!radiusData.senior_id) {
+                showMessage('Please select a senior', 'error', 'radiusMessage');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/helper/set-safe-radius', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(radiusData)
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    showMessage('Safe zone added successfully!', 'success', 'radiusMessage');
+                    document.getElementById('radiusName').value = '';
+                    document.getElementById('radiusLatitude').value = '';
+                    document.getElementById('radiusLongitude').value = '';
+                    document.getElementById('radiusDistance').value = '';
+                    loadSafeZones();
+                } else {
+                    showMessage(data.message || 'Error saving safe radius', 'error', 'radiusMessage');
+                }
+            } catch (error) {
+                showMessage('Error: ' + error.message, 'error', 'radiusMessage');
+            }
+        }
+
+        async function deleteSafeZone(zoneId) {
+            if (confirm('Are you sure you want to delete this safe zone?')) {
+                try {
+                    const response = await fetch(`/api/helper/delete-safe-zone/${zoneId}`, {
+                        method: 'DELETE'
+                    });
+
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        showMessage('Safe zone deleted', 'success', 'radiusMessage');
+                        loadSafeZones();
+                    }
+                } catch (error) {
+                    showMessage('Error: ' + error.message, 'error', 'radiusMessage');
+                }
+            }
+        }
+
+        // ==================== MEDICINE REMINDER ====================
+        function openMedicineReminderModal() {
+            document.getElementById('medicineReminderModal').style.display = 'block';
+            loadSeniorsForMedicine();
+            loadMedicineReminders();
+            console.log('Medicine reminder modal opened');
+        }
+
+        async function loadSeniorsForMedicine() {
+            try {
+                const response = await fetch('/api/helper/seniors');
+                const data = await response.json();
+                
+                if (data.success) {
+                    let options = '<option value="">Choose a senior</option>';
+                    data.seniors.forEach(senior => {
+                        options += `<option value="${senior.id}">${senior.username}</option>`;
+                    });
+                    document.getElementById('seniorForMedicine').innerHTML = options;
+                }
+            } catch (error) {
+                console.error('Error loading seniors:', error);
+            }
+        }
+
+        async function loadMedicineReminders() {
+            try {
+                const response = await fetch('/api/helper/medicine-reminders');
+                const data = await response.json();
+                
+                if (data.success && data.reminders.length > 0) {
+                    let html = '';
+                    data.reminders.forEach(reminder => {
+                        html += `
+                            <div style="background: #f5f5f5; padding: 10px; border-radius: 6px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+                                <div>
+                                    <strong>${reminder.medicine_name}</strong><br>
+                                    <small style="color: #666;">
+                                        ${reminder.dosage} | ${reminder.frequency} | ${reminder.time} | Senior: ${reminder.senior_name}
+                                    </small>
+                                </div>
+                                <button class="btn btn-small" style="background: #e74c3c;" onclick="deleteMedicineReminder(${reminder.id})">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        `;
+                    });
+                    document.getElementById('remindersList').innerHTML = html;
+                } else {
+                    document.getElementById('remindersList').innerHTML = '<p style="color: #999;">No medicine reminders set yet</p>';
+                }
+            } catch (error) {
+                console.error('Error loading reminders:', error);
+            }
+        }
+
+        async function saveMedicineReminder(event) {
+            event.preventDefault();
+            
+            const medicineData = {
+                senior_id: document.getElementById('seniorForMedicine').value,
+                medicine_name: document.getElementById('medicineName').value,
+                dosage: document.getElementById('medicineDosage').value,
+                frequency: document.getElementById('medicineFrequency').value,
+                time: document.getElementById('medicineTime').value,
+                notes: document.getElementById('medicineNotes').value
+            };
+
+            if (!medicineData.senior_id) {
+                showMessage('Please select a senior', 'error', 'medicineMessage');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/helper/add-medicine-reminder', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(medicineData)
+                });
+
+                const data = await response.json();
+                
+                if (data.success) {
+                    showMessage('Medicine reminder added successfully!', 'success', 'medicineMessage');
+                    document.getElementById('medicineName').value = '';
+                    document.getElementById('medicineDosage').value = '';
+                    document.getElementById('medicineFrequency').value = '';
+                    document.getElementById('medicineTime').value = '';
+                    document.getElementById('medicineNotes').value = '';
+                    loadMedicineReminders();
+                } else {
+                    showMessage(data.message || 'Error saving medicine reminder', 'error', 'medicineMessage');
+                }
+            } catch (error) {
+                showMessage('Error: ' + error.message, 'error', 'medicineMessage');
+            }
+        }
+
+        async function deleteMedicineReminder(reminderId) {
+            if (confirm('Are you sure you want to delete this reminder?')) {
+                try {
+                    const response = await fetch(`/api/helper/delete-medicine-reminder/${reminderId}`, {
+                        method: 'DELETE'
+                    });
+
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        showMessage('Reminder deleted', 'success', 'medicineMessage');
+                        loadMedicineReminders();
+                    }
+                } catch (error) {
+                    showMessage('Error: ' + error.message, 'error', 'medicineMessage');
+                }
+            }
+        }
+    </script>
+</body>
+</html>

@@ -48,6 +48,9 @@ CORS(app)
 # Configuration
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max upload
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///detectify.db'
+app.config['SQLALCHEMY_BINDS'] = {
+    'helpers': 'sqlite:///helpers.db'
+}
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SECRET_KEY'] = secrets.token_hex(32)
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
@@ -255,6 +258,197 @@ class LocationAlert(db.Model):
             'latitude': self.latitude,
             'longitude': self.longitude,
             'is_acknowledged': self.is_acknowledged,
+            'created_at': self.created_at.isoformat()
+        }
+
+
+# ==================== HELPER/CAREGIVER MODELS (Separate Database) ====================
+
+class Helper(db.Model):
+    """Helper/Caregiver account model"""
+    __tablename__ = 'helpers'
+    __bind_key__ = 'helpers'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), unique=True, nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=False)
+    password = db.Column(db.String(255), nullable=False)
+    phone = db.Column(db.String(20))
+    full_name = db.Column(db.String(150))
+    profile_image = db.Column(db.LargeBinary)
+    is_verified = db.Column(db.Boolean, default=False)
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    last_login = db.Column(db.DateTime)
+    
+    profiles = db.relationship('HelperProfile', backref='helper', lazy=True, cascade='all, delete-orphan')
+    senior_links = db.relationship('HelperSeniorLink', backref='helper', lazy=True, cascade='all, delete-orphan', foreign_keys='HelperSeniorLink.helper_id')
+    activity_logs = db.relationship('HelperActivityLog', backref='helper', lazy=True, cascade='all, delete-orphan')
+    
+    def set_password(self, password):
+        self.password = generate_password_hash(password)
+    
+    def check_password(self, password):
+        return check_password_hash(self.password, password)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'username': self.username,
+            'email': self.email,
+            'full_name': self.full_name,
+            'phone': self.phone,
+            'is_verified': self.is_verified,
+            'is_active': self.is_active,
+            'created_at': self.created_at.isoformat(),
+            'last_login': self.last_login.isoformat() if self.last_login else None
+        }
+
+
+class HelperProfile(db.Model):
+    """Extended helper profile information"""
+    __tablename__ = 'helper_profiles'
+    __bind_key__ = 'helpers'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    helper_id = db.Column(db.Integer, db.ForeignKey('helpers.id'), nullable=False)
+    qualification = db.Column(db.String(150))
+    years_of_experience = db.Column(db.Integer)
+    specialization = db.Column(db.String(200))
+    certifications = db.Column(db.String(500))
+    emergency_contact_name = db.Column(db.String(150))
+    emergency_contact_phone = db.Column(db.String(20))
+    address = db.Column(db.String(255))
+    city = db.Column(db.String(100))
+    state = db.Column(db.String(100))
+    zipcode = db.Column(db.String(20))
+    languages_spoken = db.Column(db.String(200))
+    availability = db.Column(db.String(500))
+    bio = db.Column(db.Text)
+    verification_documents = db.Column(db.LargeBinary)
+    background_check_status = db.Column(db.String(50), default='pending')
+    average_rating = db.Column(db.Float, default=0.0)
+    total_reviews = db.Column(db.Integer, default=0)
+    # Home location fields
+    home_address = db.Column(db.String(255))
+    home_city = db.Column(db.String(100))
+    home_latitude = db.Column(db.Float)
+    home_longitude = db.Column(db.Float)
+    # Safe zones and medicine reminders stored as JSON
+    safe_zones = db.Column(db.Text, default='[]')
+    medicine_reminders = db.Column(db.Text, default='[]')
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'helper_id': self.helper_id,
+            'qualification': self.qualification,
+            'years_of_experience': self.years_of_experience,
+            'specialization': self.specialization,
+            'certifications': json.loads(self.certifications) if self.certifications else [],
+            'languages_spoken': json.loads(self.languages_spoken) if self.languages_spoken else [],
+            'average_rating': self.average_rating,
+            'total_reviews': self.total_reviews,
+            'availability': self.availability
+        }
+
+
+class HelperSeniorLink(db.Model):
+    """Link between helper and senior citizen"""
+    __tablename__ = 'helper_senior_links'
+    __bind_key__ = 'helpers'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    helper_id = db.Column(db.Integer, db.ForeignKey('helpers.id'), nullable=False)
+    senior_id = db.Column(db.Integer, nullable=False)
+    senior_username = db.Column(db.String(80))
+    senior_phone = db.Column(db.String(20))
+    relationship_type = db.Column(db.String(100))
+    responsibility_level = db.Column(db.String(50))
+    status = db.Column(db.String(50), default='pending')
+    is_primary = db.Column(db.Boolean, default=False)
+    can_access_location = db.Column(db.Boolean, default=True)
+    can_access_health_data = db.Column(db.Boolean, default=True)
+    can_access_medicine_schedule = db.Column(db.Boolean, default=True)
+    can_receive_alerts = db.Column(db.Boolean, default=True)
+    notes = db.Column(db.Text)
+    linked_at = db.Column(db.DateTime, default=datetime.utcnow)
+    activated_at = db.Column(db.DateTime)
+    deactivated_at = db.Column(db.DateTime)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'helper_id': self.helper_id,
+            'senior_id': self.senior_id,
+            'senior_username': self.senior_username,
+            'relationship_type': self.relationship_type,
+            'responsibility_level': self.responsibility_level,
+            'status': self.status,
+            'is_primary': self.is_primary,
+            'permissions': {
+                'access_location': self.can_access_location,
+                'access_health_data': self.can_access_health_data,
+                'access_medicine_schedule': self.can_access_medicine_schedule,
+                'receive_alerts': self.can_receive_alerts
+            },
+            'linked_at': self.linked_at.isoformat()
+        }
+
+
+class HelperActivityLog(db.Model):
+    """Log helper activities for auditing"""
+    __tablename__ = 'helper_activity_logs'
+    __bind_key__ = 'helpers'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    helper_id = db.Column(db.Integer, db.ForeignKey('helpers.id'), nullable=False)
+    action_type = db.Column(db.String(100))
+    senior_id = db.Column(db.Integer)
+    details = db.Column(db.Text)
+    ip_address = db.Column(db.String(45))
+    user_agent = db.Column(db.String(255))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'helper_id': self.helper_id,
+            'action_type': self.action_type,
+            'senior_id': self.senior_id,
+            'details': self.details,
+            'created_at': self.created_at.isoformat()
+        }
+
+
+class HelperRequest(db.Model):
+    """Link requests from seniors for helpers"""
+    __tablename__ = 'helper_requests'
+    __bind_key__ = 'helpers'
+    
+    id = db.Column(db.Integer, primary_key=True)
+    senior_id = db.Column(db.Integer, nullable=False)
+    helper_id = db.Column(db.Integer, db.ForeignKey('helpers.id'))
+    request_type = db.Column(db.String(50))
+    invitation_code = db.Column(db.String(50), unique=True)
+    code_expires_at = db.Column(db.DateTime)
+    status = db.Column(db.String(50), default='pending')
+    message = db.Column(db.Text)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    responded_at = db.Column(db.DateTime)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'senior_id': self.senior_id,
+            'helper_id': self.helper_id,
+            'request_type': self.request_type,
+            'status': self.status,
             'created_at': self.created_at.isoformat()
         }
 
@@ -481,6 +675,18 @@ def helper_signup():
         )
         user.set_password(password)
         db.session.add(user)
+        db.session.flush()  # Flush to get the ID
+        
+        # Create corresponding Helper record in helpers database
+        helper = Helper(
+            id=user.id,
+            username=username,
+            email=email,
+            phone=phone,
+            password=user.password  # Use same hashed password
+        )
+        helper.set_password(password)
+        db.session.add(helper)
         db.session.commit()
         
         session['user_id'] = user.id
@@ -494,10 +700,10 @@ def helper_signup():
 
 @app.route('/helper-app')
 def helper_app():
-    """Helper application - location tracking and management"""
+    """Helper dashboard - manage assigned seniors"""
     if 'user_id' not in session or session.get('role') != 'helper':
         return redirect(url_for('helper_login'))
-    return render_template('map.html')
+    return render_template('helper-dashboard.html')
 
 @app.route('/api/history')
 def get_history():
@@ -1631,6 +1837,11 @@ def server_error(error):
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()
+        db.create_all()
+        
+        # Import and register helper routes
+        from helper_routes import create_helper_routes
+        create_helper_routes(app, db, User, Helper, HelperProfile, HelperSeniorLink, HelperRequest)
         print("✓ Database initialized")
     
     print("=" * 70)
