@@ -49,6 +49,13 @@ let lastSpokenDetection = null;
 let lastDisplayedDetections = {};  // Track last detection to avoid duplicates
 let speechSynthesis = window.speechSynthesis;  // Web Speech API
 
+// Settings
+let ttsEnabled = true;
+let confidenceThreshold = 0.50;
+let autoSaveDetections = true;
+let showDetectionOverlay = true;
+let detectionMode = 'all';  // all, objects, persons
+
 // Activate medicine detection mode
 async function activateMedicineMode() {
     document.getElementById('cameraInput').click();
@@ -129,7 +136,7 @@ async function startLiveDetection() {
             
             // Update button text
             updateLiveFeedButton();
-            updateStatus('🎥 Live Feed Active - Detecting all objects, persons, medicines & currency');
+            updateStatus('🎥 Live Feed Active - Click to Capture Snapshot for Detection');
             
             // Start detection on frames
             video.onloadedmetadata = () => {
@@ -184,72 +191,95 @@ function startFrameDetection() {
     canvas.width = video.videoWidth || 640;
     canvas.height = video.videoHeight || 480;
     
-    // Detect every 500ms (2 FPS for reasonable detection)
-    detectionFrameInterval = setInterval(async () => {
-        if (!cameraActive) return;
+    // Add click handler to capture snapshot
+    video.addEventListener('click', captureSnapshotFromLive);
+    
+    // Show continuous preview but don't detect continuously
+    // Only show detection results when user captures snapshot
+    let previewUpdateInterval = setInterval(() => {
+        if (!cameraActive) {
+            clearInterval(previewUpdateInterval);
+            return;
+        }
         
         try {
-            // Draw current frame to canvas
+            // Draw current frame to canvas for preview
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            
-            // Convert canvas to blob
-            canvas.toBlob(async (blob) => {
-                if (!blob) return;
-                
-                const formData = new FormData();
-                formData.append('frame', blob, 'frame.jpg');
-                formData.append('type', 'unified');  // Send 'unified' to detect all types
-                formData.append('save', 'false');
-                
-                try {
-                    const response = await fetch('/api/camera/frame', {
-                        method: 'POST',
-                        body: formData
-                    });
-                    
-                    if (response.ok) {
-                        const data = await response.json();
-                        
-                        if (data.success) {
-                            // Update detection overlay
-                            const overlay = document.getElementById('liveDetectionOverlay');
-                            const overlayText = document.getElementById('liveDetectionText');
-                            
-                            overlay.style.display = 'block';
-                            overlayText.textContent = data.result;
-                            
-                            // Speak detection result only if it's new (not repeated)
-                            const detectionKey = data.result + data.detection_type;
-                            if (lastDisplayedDetections[detectionKey] !== data.result) {
-                                speakDetection(data.result);
-                                resetSpokenDetection();
-                            }
-                            
-                            // Store detection to prevent duplicate display
-                            lastDisplayedDetections[detectionKey] = data.result;
-                            
-                            // Display result only if new
-                            displayResult({
-                                type: data.detection_type || 'Detection',
-                                result: data.result,
-                                confidence: data.confidence,
-                                timestamp: data.timestamp,
-                                isNewDetection: lastDisplayedDetections[detectionKey] !== data.result
-                            });
-                        } else {
-                            // Hide overlay if no detection
-                            document.getElementById('liveDetectionOverlay').style.display = 'none';
-                        }
-                    }
-                } catch (error) {
-                    console.error('Frame processing error:', error);
-                }
-            }, 'image/jpeg', 0.8);  // 80% quality
-            
         } catch (error) {
-            console.error('Frame capture error:', error);
+            console.error('Preview update error:', error);
         }
-    }, 500);  // 2 FPS detection
+    }, 100);  // Update preview every 100ms
+}
+
+// Capture snapshot from live feed and perform detection
+async function captureSnapshotFromLive() {
+    if (!cameraActive) return;
+    
+    const video = document.getElementById('cameraVideo');
+    const canvas = document.getElementById('canvasPreview');
+    const ctx = canvas.getContext('2d');
+    
+    try {
+        // Draw current frame to canvas
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        
+        updateStatus('📸 Snapshot captured - Processing...');
+        
+        // Convert canvas to blob for detection
+        canvas.toBlob(async (blob) => {
+            if (!blob) {
+                updateStatus('✗ Failed to capture snapshot');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('frame', blob, 'snapshot.jpg');
+            formData.append('type', 'unified');
+            formData.append('save', autoSaveDetections ? 'true' : 'false');  // Save if auto-save enabled
+            
+            try {
+                const response = await fetch('/api/camera/frame', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        updateStatus('✅ Detection Complete');
+                        
+                        // Display detection results
+                        displayResult({
+                            type: data.detection_type || 'Detection',
+                            result: data.result,
+                            confidence: data.confidence,
+                            timestamp: data.timestamp,
+                            objects: data.objects,
+                            persons: data.persons,
+                            isSaved: autoSaveDetections
+                        });
+                        
+                        // Speak the result
+                        if (ttsEnabled) {
+                            speakDetection(data.result);
+                        }
+                    } else {
+                        updateStatus('✗ Detection failed: ' + data.error);
+                    }
+                } else {
+                    updateStatus('✗ Server error in detection');
+                }
+            } catch (error) {
+                console.error('Snapshot detection error:', error);
+                updateStatus('✗ Error: ' + error.message);
+            }
+        }, 'image/jpeg', 0.9);  // 90% quality
+        
+    } catch (error) {
+        console.error('Snapshot capture error:', error);
+        updateStatus('✗ Failed to capture snapshot');
+    }
 }
 
 // Update live feed button
@@ -458,6 +488,8 @@ function displayResult(result) {
     const resultsList = document.getElementById('resultsList');
     const timestamp = new Date(result.timestamp);
     const icon = result.type === 'Medicine' ? '💊' : result.type === 'Currency' ? '💰' : result.type === 'Person' ? '👤' : '🎯';
+    
+    const savedBadge = result.isSaved ? '<span class="saved-badge">✓ Saved</span>' : '';
 
     let resultHTML = `
         <div class="result-item">
@@ -474,6 +506,10 @@ function displayResult(result) {
     
     if (result.persons && result.persons > 0) {
         resultHTML += `<p class="result-persons">👤 ${result.persons} person${result.persons > 1 ? 's' : ''} detected</p>`;
+    }
+    
+    if (savedBadge) {
+        resultHTML += `${savedBadge}`;
     }
     
     resultHTML += `
@@ -515,3 +551,118 @@ function clearResults() {
     
     updateStatus('Ready');
 }
+// Clear history from database
+async function clearHistory() {
+    if (!confirm('Are you sure you want to delete all history records? This cannot be undone.')) {
+        return;
+    }
+    
+    try {
+        updateStatus('Clearing history...');
+        
+        const response = await fetch('/api/history/clear', {
+            method: 'POST'
+        });
+        
+        const data = await response.json();
+        
+        if (response.ok) {
+            updateStatus('✅ History cleared successfully');
+            alert('All history records have been deleted.');
+            toggleSettings();  // Close settings modal
+        } else {
+            updateStatus('✗ Failed to clear history');
+            alert('Error: ' + (data.error || 'Failed to clear history'));
+        }
+    } catch (error) {
+        console.error('Clear history error:', error);
+        updateStatus('✗ Error: ' + error.message);
+        alert('Error clearing history: ' + error.message);
+    }
+}
+
+// Toggle settings modal
+function toggleSettings() {
+    const modal = document.getElementById('settingsModal');
+    if (modal) {
+        modal.style.display = modal.style.display === 'none' || modal.style.display === '' ? 'flex' : 'none';
+    }
+}
+
+// ==================== Settings Initialization ====================
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Initialize settings from localStorage if available
+    const savedTts = localStorage.getItem('ttsEnabled');
+    const savedConfidence = localStorage.getItem('confidenceThreshold');
+    const savedAutoSave = localStorage.getItem('autoSaveDetections');
+    const savedOverlay = localStorage.getItem('showDetectionOverlay');
+    const savedMode = localStorage.getItem('detectionMode');
+    
+    if (savedTts !== null) ttsEnabled = savedTts === 'true';
+    if (savedConfidence !== null) confidenceThreshold = parseFloat(savedConfidence);
+    if (savedAutoSave !== null) autoSaveDetections = savedAutoSave === 'true';
+    if (savedOverlay !== null) showDetectionOverlay = savedOverlay === 'true';
+    if (savedMode !== null) detectionMode = savedMode;
+    
+    // Update UI to reflect saved settings
+    const ttsToggle = document.getElementById('ttsToggle');
+    if (ttsToggle) {
+        ttsToggle.checked = ttsEnabled;
+        ttsToggle.addEventListener('change', (e) => {
+            ttsEnabled = e.target.checked;
+            localStorage.setItem('ttsEnabled', ttsEnabled);
+            updateStatus(ttsEnabled ? '🔊 Text-to-Speech Enabled' : '🔇 Text-to-Speech Disabled');
+        });
+    }
+    
+    const confidenceSlider = document.getElementById('confidenceSlider');
+    if (confidenceSlider) {
+        confidenceSlider.value = (confidenceThreshold * 100);
+        document.getElementById('confidenceValue').textContent = (confidenceThreshold * 100).toFixed(0) + '%';
+        
+        confidenceSlider.addEventListener('input', (e) => {
+            confidenceThreshold = e.target.value / 100;
+            document.getElementById('confidenceValue').textContent = e.target.value + '%';
+            localStorage.setItem('confidenceThreshold', confidenceThreshold);
+        });
+    }
+    
+    const autoSaveToggle = document.getElementById('autoSaveToggle');
+    if (autoSaveToggle) {
+        autoSaveToggle.checked = autoSaveDetections;
+        autoSaveToggle.addEventListener('change', (e) => {
+            autoSaveDetections = e.target.checked;
+            localStorage.setItem('autoSaveDetections', autoSaveDetections);
+            updateStatus(autoSaveDetections ? '💾 Auto-Save Enabled' : '💾 Auto-Save Disabled');
+        });
+    }
+    
+    const overlayToggle = document.getElementById('overlayToggle');
+    if (overlayToggle) {
+        overlayToggle.checked = showDetectionOverlay;
+        overlayToggle.addEventListener('change', (e) => {
+            showDetectionOverlay = e.target.checked;
+            localStorage.setItem('showDetectionOverlay', showDetectionOverlay);
+            updateStatus(showDetectionOverlay ? '👁️ Overlay Enabled' : '👁️ Overlay Disabled');
+        });
+    }
+    
+    const detectionModeSelect = document.getElementById('detectionMode');
+    if (detectionModeSelect) {
+        detectionModeSelect.value = detectionMode;
+        detectionModeSelect.addEventListener('change', (e) => {
+            detectionMode = e.target.value;
+            localStorage.setItem('detectionMode', detectionMode);
+            updateStatus('🎯 Detection Mode: ' + detectionMode);
+        });
+    }
+    
+    // Close modal on outside click
+    document.addEventListener('click', (e) => {
+        const modal = document.getElementById('settingsModal');
+        if (e.target === modal) {
+            toggleSettings();
+        }
+    });
+});

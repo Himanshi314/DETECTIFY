@@ -114,6 +114,48 @@
             font-size: 14px;
         }
 
+        .role-selection {
+            display: flex;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .role-option {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f9f9f9;
+        }
+
+        .role-option:hover {
+            border-color: #667eea;
+            background: #f0f3ff;
+        }
+
+        .role-option input[type="radio"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            margin-right: 10px;
+            accent-color: #667eea;
+        }
+
+        .role-option span {
+            font-size: 15px;
+            font-weight: 600;
+            color: #333;
+            flex: 1;
+        }
+
+        .role-option input[type="radio"]:checked + span {
+            color: #667eea;
+        }
+
         input[type="text"],
         input[type="email"],
         input[type="password"] {
@@ -322,7 +364,8 @@
                 <button class="btn" onclick="handleLogin()">Sign In</button>
 
                 <div class="toggle-link">
-                    Don't have an account? <a onclick="toggleForms()">Sign up here</a>
+                    Don't have an account? <a onclick="toggleForms()">Sign up here</a> | 
+                    <a href="/helper-login" style="margin-left: 10px;">Helper/Caregiver Login</a>
                 </div>
             </div>
 

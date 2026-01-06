@@ -21,6 +21,7 @@
                         <span id="userName">User</span>
                     </div>
                     <a href="/history" class="btn-history">📊 History</a>
+                    <a href="/map" class="btn-map">📍 Map</a>
                     <a href="/logout" class="btn-logout">Logout</a>
                 </div>
             </div>
@@ -92,6 +93,18 @@
                         </button>
                     </div>
 
+                    <!-- Live Feed Detection (Unified) -->
+                    <div class="control-card">
+                        <div class="card-icon">
+                            <i class="fas fa-video"></i>
+                        </div>
+                        <h3>Live Feed</h3>
+                        <p>Capture snapshot & detect</p>
+                        <button class="btn btn-primary" id="liveFeedBtn">
+                            <i class="fas fa-video"></i> Start Live Feed
+                        </button>
+                    </div>
+
                     <!-- Settings -->
                     <div class="control-card">
                         <div class="card-icon">
@@ -101,18 +114,6 @@
                         <p>App configuration</p>
                         <button class="btn btn-secondary" onclick="toggleSettings()">
                             <i class="fas fa-cog"></i> Settings
-                        </button>
-                    </div>
-
-                    <!-- Live Feed Detection (Unified) -->
-                    <div class="control-card">
-                        <div class="card-icon">
-                            <i class="fas fa-video"></i>
-                        </div>
-                        <h3>Live Feed</h3>
-                        <p>Real-time detection</p>
-                        <button class="btn btn-primary" id="liveFeedBtn">
-                            <i class="fas fa-video"></i> Start Live Feed
                         </button>
                     </div>
                 </div>
@@ -129,16 +130,53 @@
                         <div class="setting-item">
                             <label>
                                 <input type="checkbox" id="ttsToggle" checked>
-                                <span>Text-to-Speech</span>
+                                <span>Text-to-Speech (TTS)</span>
                             </label>
+                            <p class="setting-description">Enable voice feedback for detections</p>
                         </div>
+                        
                         <div class="setting-item">
                             <label for="confidenceSlider">Confidence Threshold:</label>
-                            <input type="range" id="confidenceSlider" min="0" max="100" value="50">
-                            <span id="confidenceValue">50%</span>
+                            <div class="slider-container">
+                                <input type="range" id="confidenceSlider" min="0" max="100" value="50">
+                                <span id="confidenceValue" class="slider-value">50%</span>
+                            </div>
+                            <p class="setting-description">Minimum confidence for detections (0-100%)</p>
                         </div>
+
                         <div class="setting-item">
-                            <button class="btn btn-info" onclick="clearAll()">Clear All Data</button>
+                            <label>
+                                <input type="checkbox" id="autoSaveToggle" checked>
+                                <span>Auto-Save Detections</span>
+                            </label>
+                            <p class="setting-description">Automatically save detections to history</p>
+                        </div>
+
+                        <div class="setting-item">
+                            <label>
+                                <input type="checkbox" id="overlayToggle" checked>
+                                <span>Show Detection Overlay</span>
+                            </label>
+                            <p class="setting-description">Display detection results on live feed</p>
+                        </div>
+
+                        <div class="setting-divider"></div>
+
+                        <div class="setting-item">
+                            <label>Detection Mode:</label>
+                            <select id="detectionMode" class="setting-select">
+                                <option value="all">All Objects & Persons</option>
+                                <option value="objects">Objects Only</option>
+                                <option value="persons">Persons Only</option>
+                            </select>
+                            <p class="setting-description">Choose what to detect in live feed</p>
+                        </div>
+
+                        <div class="setting-divider"></div>
+
+                        <div class="setting-actions">
+                            <button class="btn btn-warning" onclick="clearResults()">Clear Results</button>
+                            <button class="btn btn-danger" onclick="clearHistory()">Clear History</button>
                         </div>
                     </div>
                 </div>

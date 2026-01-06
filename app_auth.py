@@ -64,11 +64,17 @@ class User(db.Model):
     username = db.Column(db.String(80), unique=True, nullable=False)
     email = db.Column(db.String(120), unique=True, nullable=False)
     password = db.Column(db.String(255), nullable=False)
+    role = db.Column(db.String(20), default='senior')  # 'senior' or 'helper'
+    phone = db.Column(db.String(20))
+    age = db.Column(db.Integer)  # For senior citizens
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
     # Relationships
     histories = db.relationship('ScanHistory', backref='user', lazy=True, cascade='all, delete-orphan')
+    locations = db.relationship('SeniorLocation', backref='senior', lazy=True, cascade='all, delete-orphan', foreign_keys='SeniorLocation.senior_id')
+    assigned_seniors = db.relationship('HelperAssignment', backref='helper', lazy=True, cascade='all, delete-orphan', foreign_keys='HelperAssignment.helper_id')
+    medicine_reminders = db.relationship('MedicineReminder', backref='senior', lazy=True, cascade='all, delete-orphan')
     
     def set_password(self, password):
         self.password = generate_password_hash(password)
@@ -81,6 +87,9 @@ class User(db.Model):
             'id': self.id,
             'username': self.username,
             'email': self.email,
+            'role': self.role,
+            'phone': self.phone,
+            'age': self.age,
             'created_at': self.created_at.isoformat(),
             'scan_count': len(self.histories)
         }
@@ -103,6 +112,152 @@ class ScanHistory(db.Model):
             'timestamp': self.timestamp.isoformat(),
             'image': base64.b64encode(self.image_data).decode() if self.image_data else None
         }
+
+# ==================== LOCATION & CAREGIVER MODELS ====================
+
+class SeniorLocation(db.Model):
+    """Track senior citizen's location history"""
+    id = db.Column(db.Integer, primary_key=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    latitude = db.Column(db.Float, nullable=False)
+    longitude = db.Column(db.Float, nullable=False)
+    accuracy = db.Column(db.Float)  # GPS accuracy in meters
+    timestamp = db.Column(db.DateTime, default=datetime.utcnow)
+    address = db.Column(db.String(255))  # Reverse geocoded address
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'senior_id': self.senior_id,
+            'latitude': self.latitude,
+            'longitude': self.longitude,
+            'accuracy': self.accuracy,
+            'timestamp': self.timestamp.isoformat(),
+            'address': self.address
+        }
+
+class SafeZone(db.Model):
+    """Define safe zones/radii for seniors"""
+    id = db.Column(db.Integer, primary_key=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    zone_type = db.Column(db.String(20), nullable=False)  # 'home', 'safe'
+    latitude = db.Column(db.Float, nullable=False)
+    longitude = db.Column(db.Float, nullable=False)
+    radius_meters = db.Column(db.Float, default=500)  # Default 500 meters
+    name = db.Column(db.String(100))  # e.g., "Home", "Hospital", "Park"
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'senior_id': self.senior_id,
+            'zone_type': self.zone_type,
+            'latitude': self.latitude,
+            'longitude': self.longitude,
+            'radius_meters': self.radius_meters,
+            'name': self.name,
+            'is_active': self.is_active
+        }
+
+class HelperAssignment(db.Model):
+    """Link helpers/caregivers to seniors"""
+    id = db.Column(db.Integer, primary_key=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    helper_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    relationship = db.Column(db.String(50))  # 'son', 'daughter', 'spouse', 'nurse', 'caregiver', etc.
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    # Relationships
+    senior = db.relationship('User', foreign_keys=[senior_id], backref='helpers')
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'senior_id': self.senior_id,
+            'helper_id': self.helper_id,
+            'helper_name': self.helper.username if self.helper else 'Unknown',
+            'relationship': self.relationship,
+            'is_active': self.is_active
+        }
+
+class MedicineReminder(db.Model):
+    """Medicine reminders for seniors"""
+    id = db.Column(db.Integer, primary_key=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    medicine_name = db.Column(db.String(150), nullable=False)
+    dosage = db.Column(db.String(100))  # e.g., "500mg", "2 tablets"
+    frequency = db.Column(db.String(100), nullable=False)  # e.g., "Twice daily", "Every 8 hours"
+    time_slots = db.Column(db.String(255))  # JSON: ["08:00", "14:00", "20:00"]
+    description = db.Column(db.Text)  # Side effects, food interactions, etc.
+    start_date = db.Column(db.DateTime, default=datetime.utcnow)
+    end_date = db.Column(db.DateTime)  # When to stop taking medicine
+    is_active = db.Column(db.Boolean, default=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'senior_id': self.senior_id,
+            'medicine_name': self.medicine_name,
+            'dosage': self.dosage,
+            'frequency': self.frequency,
+            'time_slots': json.loads(self.time_slots) if self.time_slots else [],
+            'description': self.description,
+            'start_date': self.start_date.isoformat(),
+            'end_date': self.end_date.isoformat() if self.end_date else None,
+            'is_active': self.is_active
+        }
+
+class MedicineLog(db.Model):
+    """Track when senior takes medicine"""
+    id = db.Column(db.Integer, primary_key=True)
+    reminder_id = db.Column(db.Integer, db.ForeignKey('medicine_reminder.id'), nullable=False)
+    senior_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    scheduled_time = db.Column(db.DateTime, nullable=False)
+    taken_time = db.Column(db.DateTime)  # When actually taken, None if not taken
+    status = db.Column(db.String(20), default='pending')  # 'pending', 'taken', 'missed'
+    notes = db.Column(db.Text)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'reminder_id': self.reminder_id,
+            'senior_id': self.senior_id,
+            'scheduled_time': self.scheduled_time.isoformat(),
+            'taken_time': self.taken_time.isoformat() if self.taken_time else None,
+            'status': self.status
+        }
+
+class LocationAlert(db.Model):
+    """Alert when senior leaves safe zone"""
+    id = db.Column(db.Integer, primary_key=True)
+    senior_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    zone_id = db.Column(db.Integer, db.ForeignKey('safe_zone.id'))
+    alert_type = db.Column(db.String(20), default='zone_exit')  # 'zone_exit', 'low_battery', 'no_signal'
+    message = db.Column(db.String(255), nullable=False)
+    latitude = db.Column(db.Float)
+    longitude = db.Column(db.Float)
+    is_acknowledged = db.Column(db.Boolean, default=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    acknowledged_at = db.Column(db.DateTime)
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'senior_id': self.senior_id,
+            'alert_type': self.alert_type,
+            'message': self.message,
+            'latitude': self.latitude,
+            'longitude': self.longitude,
+            'is_acknowledged': self.is_acknowledged,
+            'created_at': self.created_at.isoformat()
+        }
+
 
 # Initialize TTS engine
 try:
@@ -154,7 +309,7 @@ def index():
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
-    """User login page"""
+    """User login page - for seniors only"""
     if request.method == 'POST':
         data = request.get_json()
         username = data.get('username')
@@ -175,13 +330,16 @@ def login():
 
 @app.route('/signup', methods=['GET', 'POST'])
 def signup():
-    """User signup page"""
+    """User signup page with role selection"""
     if request.method == 'POST':
         data = request.get_json()
         username = data.get('username')
         email = data.get('email')
         password = data.get('password')
         confirm_password = data.get('confirm_password')
+        role = data.get('role', 'senior')  # 'senior' or 'helper'
+        age = data.get('age')
+        phone = data.get('phone')
         
         # Validation
         if not username or not email or not password:
@@ -193,6 +351,9 @@ def signup():
         if password != confirm_password:
             return jsonify({'success': False, 'message': 'Passwords do not match'}), 400
         
+        if role not in ['senior', 'helper']:
+            return jsonify({'success': False, 'message': 'Invalid role'}), 400
+        
         # Check if user exists
         if User.query.filter_by(username=username).first():
             return jsonify({'success': False, 'message': 'Username already exists'}), 400
@@ -202,15 +363,16 @@ def signup():
         
         # Create new user
         try:
-            user = User(username=username, email=email)
+            user = User(username=username, email=email, role=role, age=age, phone=phone)
             user.set_password(password)
             db.session.add(user)
             db.session.commit()
             
             session['user_id'] = user.id
             session['username'] = user.username
+            session['role'] = user.role
             
-            return jsonify({'success': True, 'message': 'Account created successfully'}), 201
+            return jsonify({'success': True, 'message': 'Account created successfully', 'role': role}), 201
         except Exception as e:
             db.session.rollback()
             return jsonify({'success': False, 'message': f'Error: {str(e)}'}), 500
@@ -222,6 +384,12 @@ def logout():
     """User logout"""
     session.clear()
     return redirect(url_for('login'))
+
+@app.route('/helper-logout')
+def helper_logout():
+    """Helper logout"""
+    session.clear()
+    return redirect(url_for('helper_login'))
 
 @app.route('/api/auth/check')
 def check_auth():
@@ -247,6 +415,89 @@ def history_page():
     if 'user_id' not in session:
         return redirect(url_for('login'))
     return render_template('history.html')
+
+@app.route('/map')
+def map_page():
+    """Location tracking and management page"""
+    if 'user_id' not in session:
+        return redirect(url_for('login'))
+    return render_template('map.html')
+
+# ==================== HELPER ROUTES ====================
+
+@app.route('/helper-login', methods=['GET', 'POST'])
+def helper_login():
+    """Helper login page"""
+    if request.method == 'POST':
+        data = request.get_json()
+        username = data.get('username')
+        password = data.get('password')
+        remember_me = data.get('remember_me', False)
+        
+        user = User.query.filter_by(username=username, role='helper').first()
+        
+        if user and user.check_password(password):
+            session.permanent = remember_me
+            session['user_id'] = user.id
+            session['username'] = user.username
+            session['role'] = 'helper'
+            return jsonify({'success': True, 'message': 'Login successful'}), 200
+        else:
+            return jsonify({'success': False, 'message': 'Invalid credentials'}), 401
+    
+    return render_template('helper-login.html')
+
+@app.route('/helper-signup', methods=['POST'])
+def helper_signup():
+    """Helper signup"""
+    data = request.get_json()
+    username = data.get('username')
+    email = data.get('email')
+    password = data.get('password')
+    confirm_password = data.get('confirm_password')
+    phone = data.get('phone')
+    
+    if not username or not email or not password:
+        return jsonify({'success': False, 'message': 'All fields required'}), 400
+    
+    if len(password) < 6:
+        return jsonify({'success': False, 'message': 'Password must be at least 6 characters'}), 400
+    
+    if password != confirm_password:
+        return jsonify({'success': False, 'message': 'Passwords do not match'}), 400
+    
+    if User.query.filter_by(username=username).first():
+        return jsonify({'success': False, 'message': 'Username already taken'}), 400
+    
+    if User.query.filter_by(email=email).first():
+        return jsonify({'success': False, 'message': 'Email already registered'}), 400
+    
+    try:
+        user = User(
+            username=username,
+            email=email,
+            role='helper',
+            phone=phone
+        )
+        user.set_password(password)
+        db.session.add(user)
+        db.session.commit()
+        
+        session['user_id'] = user.id
+        session['username'] = user.username
+        session['role'] = 'helper'
+        
+        return jsonify({'success': True, 'message': 'Account created successfully'}), 201
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'message': 'Error creating account'}), 500
+
+@app.route('/helper-app')
+def helper_app():
+    """Helper application - location tracking and management"""
+    if 'user_id' not in session or session.get('role') != 'helper':
+        return redirect(url_for('helper_login'))
+    return render_template('map.html')
 
 @app.route('/api/history')
 def get_history():
@@ -901,9 +1152,473 @@ def process_frame():
         print(f"Frame processing error: {str(e)}")
         return jsonify({'error': f'Processing failed: {str(e)}'}), 500
 
-# ==================== ADMIN ENDPOINTS ====================
+# ==================== LOCATION & CAREGIVER ROUTES ====================
 
-# ==================== ERROR HANDLERS ====================
+@app.route('/api/location/update', methods=['POST'])
+def update_location():
+    """Update senior citizen's location"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+    
+    user = User.query.get(session['user_id'])
+    if not user or user.role != 'senior':
+        return jsonify({'error': 'Only seniors can update location'}), 403
+    
+    try:
+        data = request.get_json()
+        latitude = data.get('latitude')
+        longitude = data.get('longitude')
+        accuracy = data.get('accuracy')
+        address = data.get('address')
+        
+        if not latitude or not longitude:
+            return jsonify({'error': 'Latitude and longitude required'}), 400
+        
+        # Save location
+        location = SeniorLocation(
+            senior_id=user.id,
+            latitude=float(latitude),
+            longitude=float(longitude),
+            accuracy=float(accuracy) if accuracy else None,
+            address=address
+        )
+        db.session.add(location)
+        
+        # Check if senior is outside safe zones
+        safe_zones = SafeZone.query.filter_by(senior_id=user.id, is_active=True).all()
+        for zone in safe_zones:
+            distance = calculate_distance(
+                latitude, longitude,
+                zone.latitude, zone.longitude
+            )
+            if distance > zone.radius_meters:
+                # Create alert
+                alert = LocationAlert(
+                    senior_id=user.id,
+                    zone_id=zone.id,
+                    alert_type='zone_exit',
+                    message=f"Senior citizen left {zone.name or 'safe zone'}",
+                    latitude=latitude,
+                    longitude=longitude
+                )
+                db.session.add(alert)
+        
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Location updated',
+            'location': location.to_dict()
+        }), 200
+    
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': f'Update failed: {str(e)}'}), 500
+
+@app.route('/api/location/current', methods=['GET'])
+def get_current_location():
+    """Get senior's latest location"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+    
+    # For helper, get location of assigned senior
+    senior_id = request.args.get('senior_id')
+    
+    if senior_id:
+        # Verify helper has access to this senior
+        user = User.query.get(session['user_id'])
+        if user.role != 'helper':
+            return jsonify({'error': 'Only helpers can view other seniors'}), 403
+        
+        assignment = HelperAssignment.query.filter_by(
+            helper_id=user.id,
+            senior_id=int(senior_id),
+            is_active=True
+        ).first()
+        
+        if not assignment:
+            return jsonify({'error': 'No access to this senior'}), 403
+    else:
+        senior_id = session['user_id']
+    
+    location = SeniorLocation.query.filter_by(senior_id=senior_id).order_by(
+        SeniorLocation.timestamp.desc()
+    ).first()
+    
+    if not location:
+        return jsonify({'error': 'No location data'}), 404
+    
+    return jsonify({
+        'success': True,
+        'location': location.to_dict()
+    }), 200
+
+@app.route('/api/location/history', methods=['GET'])
+def get_location_history():
+    """Get location history for senior"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+    
+    senior_id = request.args.get('senior_id', session['user_id'])
+    hours = request.args.get('hours', 24, type=int)
+    
+    # Verify access
+    if int(senior_id) != session['user_id']:
+        user = User.query.get(session['user_id'])
+        if user.role != 'helper':
+            return jsonify({'error': 'Unauthorized'}), 403
+    
+    cutoff_time = datetime.utcnow() - timedelta(hours=hours)
+    locations = SeniorLocation.query.filter(
+        SeniorLocation.senior_id == senior_id,
+        SeniorLocation.timestamp >= cutoff_time
+    ).order_by(SeniorLocation.timestamp.desc()).limit(100).all()
+    
+    return jsonify({
+        'success': True,
+        'locations': [loc.to_dict() for loc in locations]
+    }), 200
+
+# ==================== SAFE ZONE MANAGEMENT ====================
+
+@app.route('/api/safe-zone/create', methods=['POST'])
+def create_safe_zone():
+    """Create a safe zone for senior"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+    
+    user = User.query.get(session['user_id'])
+    # Helpers can create zones for their assigned seniors
+    senior_id = request.json.get('senior_id', user.id if user.role == 'senior' else None)
+    
+    if not senior_id:
+        return jsonify({'error': 'Senior ID required'}), 400
+    
+    # Verify permission
+    if int(senior_id) != user.id and user.role == 'senior':
+        return jsonify({'error': 'Unauthorized'}), 403
+    
+    try:
+        data = request.get_json()
+        zone = SafeZone(
+            senior_id=int(senior_id),
+            zone_type=data.get('zone_type', 'safe'),  # 'home' or 'safe'
+            latitude=float(data.get('latitude')),
+            longitude=float(data.get('longitude')),
+            radius_meters=float(data.get('radius_meters', 500)),
+            name=data.get('name', f"{data.get('zone_type', 'Safe')} Zone"),
+            is_active=True
+        )
+        db.session.add(zone)
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Safe zone created',
+            'zone': zone.to_dict()
+        }), 201
+    
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': f'Creation failed: {str(e)}'}), 500
+
+@app.route('/api/safe-zone/list', methods=['GET'])
+def list_safe_zones():
+    """Get all safe zones"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+    
+    senior_id = request.args.get('senior_id', session['user_id'])
+    
+    zones = SafeZone.query.filter_by(senior_id=senior_id, is_active=True).all()
+    
+    return jsonify({
+        'success': True,
+        'zones': [zone.to_dict() for zone in zones]
+    }), 200
+
+@app.route('/api/safe-zone/update/<int:zone_id>', methods=['PUT'])
+def update_safe_zone(zone_id):
+    """Update safe zone"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+    
+    zone = SafeZone.query.get(zone_id)
+    if not zone:
+        return jsonify({'error': 'Zone not found'}), 404
+    
+    try:
+        data = request.get_json()
+        if 'latitude' in data:
+            zone.latitude = float(data['latitude'])
+        if 'longitude' in data:
+            zone.longitude = float(data['longitude'])
+        if 'radius_meters' in data:
+            zone.radius_meters = float(data['radius_meters'])
+        if 'name' in data:
+            zone.name = data['name']
+        
+        zone.updated_at = datetime.utcnow()
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'zone': zone.to_dict()
+        }), 200
+    
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': f'Update failed: {str(e)}'}), 500
+
+@app.route('/api/safe-zone/delete/<int:zone_id>', methods=['DELETE'])
+def delete_safe_zone(zone_id):
+    """Delete safe zone"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+    
+    zone = SafeZone.query.get(zone_id)
+    if not zone:
+        return jsonify({'error': 'Zone not found'}), 404
+    
+    try:
+        zone.is_active = False
+        db.session.commit()
+        
+        return jsonify({'success': True, 'message': 'Zone deleted'}), 200
+    
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': f'Deletion failed: {str(e)}'}), 500
+
+# ==================== HELPER MANAGEMENT ====================
+
+@app.route('/api/helper/assign', methods=['POST'])
+def assign_helper():
+    """Assign a helper/caregiver to senior"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+    
+    user = User.query.get(session['user_id'])
+    if user.role != 'senior':
+        return jsonify({'error': 'Only seniors can assign helpers'}), 403
+    
+    try:
+        data = request.get_json()
+        helper_username = data.get('helper_username')
+        relationship = data.get('relationship', 'caregiver')
+        
+        helper = User.query.filter_by(username=helper_username).first()
+        if not helper or helper.role != 'helper':
+            return jsonify({'error': 'Helper not found'}), 404
+        
+        # Check if already assigned
+        existing = HelperAssignment.query.filter_by(
+            senior_id=user.id,
+            helper_id=helper.id
+        ).first()
+        
+        if existing:
+            return jsonify({'error': 'Helper already assigned'}), 400
+        
+        assignment = HelperAssignment(
+            senior_id=user.id,
+            helper_id=helper.id,
+            relationship=relationship,
+            is_active=True
+        )
+        db.session.add(assignment)
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': f'{helper_username} assigned as helper',
+            'assignment': assignment.to_dict()
+        }), 201
+    
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': f'Assignment failed: {str(e)}'}), 500
+
+@app.route('/api/helper/list', methods=['GET'])
+def list_helpers():
+    """Get assigned helpers for senior"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+    
+    senior_id = request.args.get('senior_id', session['user_id'])
+    
+    assignments = HelperAssignment.query.filter_by(
+        senior_id=senior_id,
+        is_active=True
+    ).all()
+    
+    return jsonify({
+        'success': True,
+        'helpers': [a.to_dict() for a in assignments]
+    }), 200
+
+@app.route('/api/helper/seniors', methods=['GET'])
+def list_assigned_seniors():
+    """Get seniors assigned to helper"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+    
+    user = User.query.get(session['user_id'])
+    if user.role != 'helper':
+        return jsonify({'error': 'Only helpers can view assigned seniors'}), 403
+    
+    assignments = HelperAssignment.query.filter_by(
+        helper_id=user.id,
+        is_active=True
+    ).all()
+    
+    seniors_data = []
+    for assignment in assignments:
+        senior = User.query.get(assignment.senior_id)
+        location = SeniorLocation.query.filter_by(
+            senior_id=assignment.senior_id
+        ).order_by(SeniorLocation.timestamp.desc()).first()
+        
+        seniors_data.append({
+            'assignment': assignment.to_dict(),
+            'senior': senior.to_dict(),
+            'latest_location': location.to_dict() if location else None
+        })
+    
+    return jsonify({
+        'success': True,
+        'seniors': seniors_data
+    }), 200
+
+# ==================== MEDICINE REMINDER ROUTES ====================
+
+@app.route('/api/medicine/add', methods=['POST'])
+def add_medicine_reminder():
+    """Add medicine reminder for senior"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+    
+    try:
+        data = request.get_json()
+        senior_id = data.get('senior_id', session['user_id'])
+        
+        reminder = MedicineReminder(
+            senior_id=int(senior_id),
+            medicine_name=data.get('medicine_name'),
+            dosage=data.get('dosage'),
+            frequency=data.get('frequency'),
+            time_slots=json.dumps(data.get('time_slots', [])),
+            description=data.get('description'),
+            start_date=datetime.fromisoformat(data.get('start_date')) if data.get('start_date') else datetime.utcnow(),
+            end_date=datetime.fromisoformat(data.get('end_date')) if data.get('end_date') else None,
+            is_active=True
+        )
+        db.session.add(reminder)
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Medicine reminder added',
+            'reminder': reminder.to_dict()
+        }), 201
+    
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': f'Addition failed: {str(e)}'}), 500
+
+@app.route('/api/medicine/list', methods=['GET'])
+def list_medicine_reminders():
+    """Get medicine reminders"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+    
+    senior_id = request.args.get('senior_id', session['user_id'])
+    
+    reminders = MedicineReminder.query.filter_by(
+        senior_id=senior_id,
+        is_active=True
+    ).all()
+    
+    return jsonify({
+        'success': True,
+        'reminders': [r.to_dict() for r in reminders]
+    }), 200
+
+@app.route('/api/medicine/log', methods=['POST'])
+def log_medicine_taken():
+    """Log that senior took medicine"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+    
+    try:
+        data = request.get_json()
+        reminder_id = data.get('reminder_id')
+        
+        reminder = MedicineReminder.query.get(reminder_id)
+        if not reminder:
+            return jsonify({'error': 'Reminder not found'}), 404
+        
+        log = MedicineLog(
+            reminder_id=reminder_id,
+            senior_id=reminder.senior_id,
+            scheduled_time=datetime.fromisoformat(data.get('scheduled_time')),
+            taken_time=datetime.utcnow(),
+            status='taken',
+            notes=data.get('notes')
+        )
+        db.session.add(log)
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Medicine logged as taken'
+        }), 201
+    
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': f'Logging failed: {str(e)}'}), 500
+
+@app.route('/api/medicine/delete/<int:reminder_id>', methods=['DELETE'])
+def delete_medicine_reminder(reminder_id):
+    """Delete medicine reminder"""
+    if 'user_id' not in session:
+        return jsonify({'error': 'Not authenticated'}), 401
+    
+    try:
+        reminder = MedicineReminder.query.get(reminder_id)
+        if not reminder:
+            return jsonify({'error': 'Reminder not found'}), 404
+        
+        reminder.is_active = False
+        db.session.commit()
+        
+        return jsonify({
+            'success': True,
+            'message': 'Reminder deleted'
+        }), 200
+    
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': f'Deletion failed: {str(e)}'}), 500
+
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'error': f'Logging failed: {str(e)}'}), 500
+
+# ==================== UTILITY FUNCTIONS ====================
+
+def calculate_distance(lat1, lon1, lat2, lon2):
+    """Calculate distance between two coordinates in meters (Haversine formula)"""
+    from math import radians, cos, sin, asin, sqrt
+    
+    lon1, lat1, lon2, lat2 = map(radians, [lon1, lat1, lon2, lat2])
+    dlon = lon2 - lon1
+    dlat = lat2 - lat1
+    a = sin(dlat/2)**2 + cos(lat1) * cos(lat2) * sin(dlon/2)**2
+    c = 2 * asin(sqrt(a))
+    r = 6371000  # Radius of earth in meters
+    return c * r
+
 
 @app.errorhandler(404)
 def not_found(error):

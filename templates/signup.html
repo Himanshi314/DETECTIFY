@@ -114,6 +114,48 @@
             font-size: 14px;
         }
 
+        .role-selection {
+            display: flex;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .role-option {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            padding: 15px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f9f9f9;
+        }
+
+        .role-option:hover {
+            border-color: #667eea;
+            background: #f0f3ff;
+        }
+
+        .role-option input[type="radio"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            margin-right: 10px;
+            accent-color: #667eea;
+        }
+
+        .role-option span {
+            font-size: 15px;
+            font-weight: 600;
+            color: #333;
+            flex: 1;
+        }
+
+        .role-option input[type="radio"]:checked + span {
+            color: #667eea;
+        }
+
         input[type="text"],
         input[type="email"],
         input[type="password"] {
@@ -298,9 +340,12 @@
             const email = document.getElementById('email').value;
             const password = document.getElementById('password').value;
             const confirmPassword = document.getElementById('confirmPassword').value;
+            const role = document.querySelector('input[name="role"]:checked').value;
+            const age = document.getElementById('age').value;
+            const phone = document.getElementById('phone').value;
 
             if (!username || !email || !password || !confirmPassword) {
-                showMessage('Please fill in all fields', 'error');
+                showMessage('Please fill in all required fields', 'error');
                 return;
             }
 
@@ -324,7 +369,8 @@
                         username,
                         email,
                         password,
-                        confirm_password: confirmPassword
+                        confirm_password: confirmPassword,
+                        role: 'senior'
                     })
                 });
 

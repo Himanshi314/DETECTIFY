@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DETECTIFY - Live Map & Location</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='map-style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <div class="logo">
+                    <i class="fas fa-map-location-dot"></i>
+                    <h1>DETECTIFY Helper</h1>
+                </div>
+                <div class="header-right">
+                    <div class="user-info">
+                        <span id="userName">User</span>
+                        <span id="userRole" class="role-badge"></span>
+                    </div>
+                    <a href="/helper-logout" class="btn-logout">Logout</a>
+                </div>
+            </div>
+            <div class="status">
+                <span class="status-indicator" id="statusIndicator"></span>
+                <span id="statusText">Ready</span>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Map Section -->
+            <section class="map-section">
+                <div class="search-container">
+                    <input type="text" id="searchInput" class="search-bar" placeholder="🔍 Search location..." />
+                    <div id="searchResults" class="search-results" style="display:none;"></div>
+                </div>
+                <div id="map" class="map-container"></div>
+                <div class="location-info-panel">
+                    <h3>📍 Current Location</h3>
+                    <div id="locationInfo" class="location-details">
+                        <p class="placeholder">No location data</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Control Panel -->
+            <section class="control-section">
+                <div class="control-row">
+                    <!-- Helper Controls -->
+                    <div id="helperControls" class="control-group">
+                        <h3>🛡️ Safe Zones Management</h3>
+                        <div class="control-grid">
+                            <div class="control-item">
+                                <button class="btn btn-info" onclick="addHomeZone()">
+                                    <i class="fas fa-home"></i> Set Home Zone
+                                </button>
+                            </div>
+                            <div class="control-item">
+                                <button class="btn btn-warning" onclick="addSafeZone()">
+                                    <i class="fas fa-circle"></i> Add Safe Zone
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="safe-zones-list">
+                            <h4>Safe Zones</h4>
+                            <div id="zonesList" class="zones-container">
+                                <p class="placeholder">No safe zones configured</p>
+                            </div>
+                        </div>
+                        
+                        <h3 style="margin-top: 30px;">👨‍⚕️ Assigned Seniors</h3>
+                        <div id="seniorsList" class="seniors-container">
+                            <div class="loading">Loading seniors...</div>
+                        </div>
+                        
+                        <h3 style="margin-top: 30px;">💊 Medicine Reminders</h3>
+                        <button class="btn btn-success" onclick="openMedicineManager()">
+                            <i class="fas fa-pills"></i> Manage Medicines
+                        </button>
+                        <div id="medicineList" class="medicine-container">
+                            <p class="placeholder">No medicines configured</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Add Zone Modal -->
+        <div id="zoneModal" class="modal" style="display:none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="zoneModalTitle">Add Safe Zone</h2>
+                    <button class="close-btn" onclick="closeZoneModal()">×</button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label>Zone Name:</label>
+                        <input type="text" id="zoneName" placeholder="e.g., Home, Hospital, Park" />
+                    </div>
+                    <div class="form-group">
+                        <label>Radius (meters):</label>
+                        <input type="number" id="zoneRadius" value="500" min="100" max="5000" />
+                    </div>
+                    <div class="form-group">
+                        <p class="info">💡 Click on the map to set the center of the zone</p>
+                        <div id="zoneMapPreview" class="map-preview" style="height: 300px;"></div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn-success" onclick="saveZone()">Save Zone</button>
+                        <button class="btn btn-secondary" onclick="closeZoneModal()">Cancel</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Medicine Manager Modal -->
+        <div id="medicineModal" class="modal" style="display:none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>Medicine Manager</h2>
+                    <button class="close-btn" onclick="closeMedicineModal()">×</button>
+                </div>
+                <div class="modal-body">
+                    <button class="btn btn-success" onclick="openAddMedicine()">
+                        <i class="fas fa-plus"></i> Add Medicine
+                    </button>
+                    <div id="medicineListFull" class="medicine-full-list">
+                        <p class="placeholder">No medicines</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Add Medicine Form Modal -->
+        <div id="addMedicineModal" class="modal" style="display:none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>Add Medicine Reminder</h2>
+                    <button class="close-btn" onclick="closeAddMedicine()">×</button>
+                </div>
+                <div class="modal-body">
+                    <form id="medicineForm">
+                        <div class="form-group">
+                            <label>Medicine Name:</label>
+                            <input type="text" id="medicineName" required />
+                        </div>
+                        <div class="form-group">
+                            <label>Dosage:</label>
+                            <input type="text" id="medicineDosage" placeholder="e.g., 500mg, 2 tablets" />
+                        </div>
+                        <div class="form-group">
+                            <label>Frequency:</label>
+                            <input type="text" id="medicineFrequency" placeholder="e.g., Twice daily" required />
+                        </div>
+                        <div class="form-group">
+                            <label>Times to take (comma-separated):</label>
+                            <input type="text" id="medicineTimes" placeholder="e.g., 08:00, 14:00, 20:00" />
+                        </div>
+                        <div class="form-group">
+                            <label>Description/Notes:</label>
+                            <textarea id="medicineDescription" placeholder="Side effects, food interactions, etc."></textarea>
+                        </div>
+                        <div class="form-actions">
+                            <button type="button" class="btn btn-success" onclick="saveMedicine()">Save</button>
+                            <button type="button" class="btn btn-secondary" onclick="closeAddMedicine()">Cancel</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>&copy; 2025 DETECTIFY - Senior Care Location Tracking System</p>
+        </footer>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <script src="{{ url_for('static', filename='map-script.js') }}"></script>
+</body>
+</html>
