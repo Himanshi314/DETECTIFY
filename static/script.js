@@ -1,7 +1,18 @@
 // DETECTIFY - Dashboard Script with Authentication
 
+// Global error catcher to display on screen
+window.onerror = function (msg, url, lineNo, columnNo, error) {
+    const logArea = document.getElementById('debug-log');
+    if (logArea) {
+        logArea.innerHTML += `<div style="color:red">ERROR: ${msg} (Line: ${lineNo})</div>`;
+    }
+    return false;
+};
+
 // Check authentication on load
 window.addEventListener('DOMContentLoaded', async () => {
+    const logArea = document.getElementById('debug-log');
+    if (logArea) logArea.innerHTML += '<div>DOM Loaded, checking auth...</div>';
     await checkAuth();
     initializeApp();
 });
@@ -43,7 +54,9 @@ function setupEventListeners() {
 }
 
 // Global state for camera
+let cameraActive = false;
 let detectionFrameInterval = null;
+let previewUpdateInterval = null;
 let lastSpokenDetection = null;
 let lastDisplayedDetections = {};  // Track last detection to avoid duplicates
 let speechSynthesis = window.speechSynthesis;  // Web Speech API
@@ -58,6 +71,8 @@ let detectionMode = 'all';  // all, objects, persons
 
 // Activate medicine detection mode
 async function activateMedicineMode() {
+    const logArea = document.getElementById('debug-log');
+    if (logArea) logArea.innerHTML += '<div>Medicine button clicked.</div>';
     window.currentMode = 'medicine';
     updateStatus('Medicine Mode - Starting Live Camera...');
     if (!cameraActive) {
@@ -121,49 +136,57 @@ function resetSpokenDetection() {
 
 // Start unified live detection for all object types
 async function startLiveDetection() {
+    const logArea = document.getElementById('debug-log');
+    if (logArea) logArea.innerHTML += `<div>startLiveDetection called! cameraActive=${cameraActive}</div>`;
+
     if (cameraActive) {
+        if (logArea) logArea.innerHTML += '<div>Stopping existing camera first...</div>';
         // Stop camera
         await stopLiveDetection();
-    } else {
-        // Start camera
-        try {
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                updateStatus('✗ Camera API not available (requires HTTPS or localhost)');
-                alert('Camera access is not available in this browser. This usually happens if you are not accessing the site securely via HTTPS or localhost.');
-                return;
-            }
+    }
 
-            const video = document.getElementById('cameraVideo');
-
-            // Request camera access - using 'ideal' instead of strict requirement
-            // so laptops with only webcams won't crash or return blank feeds
-            const stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: { ideal: "environment" } }
-            });
-
-            video.srcObject = stream;
-            video.style.display = 'block';
-            document.getElementById('previewImage').style.display = 'none';
-
-            cameraActive = true;
-
-            // Update button text
-            updateLiveFeedButton();
-            updateStatus('🎥 Live Feed Active - Continuous Detection Running');
-
-            // Start detection on frames
-            video.onloadedmetadata = () => {
-                video.play().catch(e => {
-                    console.error("Autoplay failed:", e);
-                    updateStatus('⚠ Click the video to start playback');
-                });
-                startFrameDetection();
-            };
-
-        } catch (error) {
-            console.error('Camera error:', error);
-            updateStatus('✗ Camera access denied: ' + error.message);
+    // Start camera
+    try {
+        if (logArea) logArea.innerHTML += '<div>Checking media devices...</div>';
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            if (logArea) logArea.innerHTML += '<div style="color:red">media devices undefined!</div>';
+            updateStatus('✗ Camera API not available (requires HTTPS or localhost)');
+            alert('Camera access is not available in this browser. This usually happens if you are not accessing the site securely via HTTPS or localhost.');
+            return;
         }
+
+        const video = document.getElementById('cameraVideo');
+        if (logArea) logArea.innerHTML += '<div>Requesting UserMedia...</div>';
+
+        // Request camera access - using basic { video: true } to eliminate 
+        // any potential facingMode constraint bugs on Windows laptops
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: true
+        });
+        if (logArea) logArea.innerHTML += '<div style="color:green">UserMedia SUCCESS!</div>';
+
+        video.srcObject = stream;
+        video.style.display = 'block';
+        document.getElementById('previewImage').style.display = 'none';
+
+        cameraActive = true;
+
+        // Update button text
+        updateLiveFeedButton();
+        updateStatus('🎥 Live Feed Active - Continuous Detection Running');
+
+        // Start detection on frames
+        video.onloadedmetadata = () => {
+            video.play().catch(e => {
+                console.error("Autoplay failed:", e);
+                updateStatus('⚠ Click the video to start playback');
+            });
+            startFrameDetection();
+        };
+
+    } catch (error) {
+        console.error('Camera error:', error);
+        updateStatus('✗ Camera access denied: ' + error.message);
     }
 }
 
@@ -177,10 +200,19 @@ async function stopLiveDetection() {
         detectionFrameInterval = null;
     }
 
+    // Stop preview loop
+    if (previewUpdateInterval) {
+        clearInterval(previewUpdateInterval);
+        previewUpdateInterval = null;
+    }
+
     // Stop video stream
     const video = document.getElementById('cameraVideo');
     if (video.srcObject) {
-        video.srcObject.getTracks().forEach(track => track.stop());
+        // Stop all tracks (video and audio)
+        const tracks = video.srcObject.getTracks();
+        tracks.forEach(track => track.stop());
+        video.srcObject = null; // Explicitly remove the object
     }
 
     video.style.display = 'none';
@@ -208,7 +240,7 @@ function startFrameDetection() {
     canvas.height = video.videoHeight || 480;
 
     // Show continuous preview and detect continuously
-    let previewUpdateInterval = setInterval(() => {
+    previewUpdateInterval = setInterval(() => {
         if (!cameraActive) {
             clearInterval(previewUpdateInterval);
             return;
