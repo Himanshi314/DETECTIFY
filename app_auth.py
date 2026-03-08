@@ -465,7 +465,7 @@ except Exception as e:
 
 # Load YOLO model
 try:
-    model = YOLO('yolov8n.pt')
+    model = YOLO('models/yolov8n.pt')
     print("✓ YOLOv8 model loaded successfully")
 except Exception as e:
     print(f"✗ Error loading YOLO model: {e}")
@@ -494,12 +494,25 @@ def speak(text):
 
 # ==================== AUTHENTICATION ROUTES ====================
 
+@app.before_request
+def auto_login():
+    """Bypass authentication by automatically setting a session user"""
+    if 'user_id' not in session:
+        # Check if a test user exists, otherwise just set an ID
+        user = User.query.first()
+        if user:
+            session['user_id'] = user.id
+            session['username'] = user.username
+            session['role'] = user.role
+        else:
+            session['user_id'] = 1
+            session['username'] = 'auto_user'
+            session['role'] = 'senior'
+
 @app.route('/')
 def index():
-    """Redirect to login if not authenticated, else to dashboard"""
-    if 'user_id' in session:
-        return redirect(url_for('dashboard'))
-    return redirect(url_for('login'))
+    """Redirect directly to dashboard"""
+    return redirect(url_for('dashboard'))
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():

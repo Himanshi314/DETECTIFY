@@ -36,18 +36,18 @@ function setupEventListeners() {
     document.getElementById('medicineBtn').addEventListener('click', activateMedicineMode);
     document.getElementById('currencyBtn').addEventListener('click', activateCurrencyMode);
     document.getElementById('objectBtn').addEventListener('click', activateObjectMode);
-    document.getElementById('cameraInput').addEventListener('change', handleImageCapture);
-    
+    // document.getElementById('cameraInput').addEventListener('change', handleImageCapture); // Replaced with live feed
+
     // Unified live feed listener
     document.getElementById('liveFeedBtn').addEventListener('click', startLiveDetection);
 }
 
 // Global state for camera
-let cameraActive = false;
 let detectionFrameInterval = null;
 let lastSpokenDetection = null;
 let lastDisplayedDetections = {};  // Track last detection to avoid duplicates
 let speechSynthesis = window.speechSynthesis;  // Web Speech API
+let isDetecting = false; // Prevent concurrent detection requests
 
 // Settings
 let ttsEnabled = true;
@@ -58,23 +58,29 @@ let detectionMode = 'all';  // all, objects, persons
 
 // Activate medicine detection mode
 async function activateMedicineMode() {
-    document.getElementById('cameraInput').click();
     window.currentMode = 'medicine';
-    updateStatus('Medicine Mode - Select image');
+    updateStatus('Medicine Mode - Starting Live Camera...');
+    if (!cameraActive) {
+        await startLiveDetection();
+    }
 }
 
 // Activate currency detection mode
 async function activateCurrencyMode() {
-    document.getElementById('cameraInput').click();
     window.currentMode = 'currency';
-    updateStatus('Currency Mode - Select image');
+    updateStatus('Currency Mode - Starting Live Camera...');
+    if (!cameraActive) {
+        await startLiveDetection();
+    }
 }
 
 // Activate object detection mode
 async function activateObjectMode() {
-    document.getElementById('cameraInput').click();
     window.currentMode = 'object';
-    updateStatus('Object Detection Mode - Select image');
+    updateStatus('Object Detection Mode - Starting Live Camera...');
+    if (!cameraActive) {
+        await startLiveDetection();
+    }
 }
 
 // ==================== LIVE CAMERA DETECTION ====================
@@ -82,20 +88,20 @@ async function activateObjectMode() {
 // Speak detection result using Web Speech API
 function speakDetection(text) {
     if (!speechSynthesis || !text) return;
-    
+
     // Don't speak the same detection multiple times in quick succession
     if (lastSpokenDetection === text) return;
     lastSpokenDetection = text;
-    
+
     // Cancel any ongoing speech
     speechSynthesis.cancel();
-    
+
     // Create utterance
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = 0.9;
     utterance.pitch = 1;
     utterance.volume = 1;
-    
+
     // Speak
     try {
         speechSynthesis.speak(utterance);
@@ -121,32 +127,42 @@ async function startLiveDetection() {
     } else {
         // Start camera
         try {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                updateStatus('✗ Camera API not available (requires HTTPS or localhost)');
+                alert('Camera access is not available in this browser. This usually happens if you are not accessing the site securely via HTTPS or localhost.');
+                return;
+            }
+
             const video = document.getElementById('cameraVideo');
-            
-            // Request camera access
+
+            // Request camera access - using 'ideal' instead of strict requirement
+            // so laptops with only webcams won't crash or return blank feeds
             const stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: 'environment' }
+                video: { facingMode: { ideal: "environment" } }
             });
-            
+
             video.srcObject = stream;
             video.style.display = 'block';
             document.getElementById('previewImage').style.display = 'none';
-            
+
             cameraActive = true;
-            
+
             // Update button text
             updateLiveFeedButton();
-            updateStatus('🎥 Live Feed Active - Click to Capture Snapshot for Detection');
-            
+            updateStatus('🎥 Live Feed Active - Continuous Detection Running');
+
             // Start detection on frames
             video.onloadedmetadata = () => {
-                video.play();
+                video.play().catch(e => {
+                    console.error("Autoplay failed:", e);
+                    updateStatus('⚠ Click the video to start playback');
+                });
                 startFrameDetection();
             };
-            
+
         } catch (error) {
             console.error('Camera error:', error);
-            updateStatus('✗ Camera access denied. Please allow camera permissions.');
+            updateStatus('✗ Camera access denied: ' + error.message);
         }
     }
 }
@@ -154,29 +170,29 @@ async function startLiveDetection() {
 // Stop live detection
 async function stopLiveDetection() {
     cameraActive = false;
-    
+
     // Stop frame detection loop
     if (detectionFrameInterval) {
         clearInterval(detectionFrameInterval);
         detectionFrameInterval = null;
     }
-    
+
     // Stop video stream
     const video = document.getElementById('cameraVideo');
     if (video.srcObject) {
         video.srcObject.getTracks().forEach(track => track.stop());
     }
-    
+
     video.style.display = 'none';
     document.getElementById('previewImage').style.display = 'block';
-    
+
     // Notify backend
     try {
         await fetch('/api/camera/stop', { method: 'POST' });
     } catch (error) {
         console.error('Error stopping camera:', error);
     }
-    
+
     updateLiveFeedButton();
     updateStatus('Camera stopped');
 }
@@ -186,22 +202,18 @@ function startFrameDetection() {
     const video = document.getElementById('cameraVideo');
     const canvas = document.getElementById('canvasPreview');
     const ctx = canvas.getContext('2d');
-    
+
     // Set canvas size to match video
     canvas.width = video.videoWidth || 640;
     canvas.height = video.videoHeight || 480;
-    
-    // Add click handler to capture snapshot
-    video.addEventListener('click', captureSnapshotFromLive);
-    
-    // Show continuous preview but don't detect continuously
-    // Only show detection results when user captures snapshot
+
+    // Show continuous preview and detect continuously
     let previewUpdateInterval = setInterval(() => {
         if (!cameraActive) {
             clearInterval(previewUpdateInterval);
             return;
         }
-        
+
         try {
             // Draw current frame to canvas for preview
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -209,85 +221,117 @@ function startFrameDetection() {
             console.error('Preview update error:', error);
         }
     }, 100);  // Update preview every 100ms
+
+    // Perform continuous detection every 1 second
+    detectionFrameInterval = setInterval(() => {
+        if (cameraActive && !isDetecting) {
+            captureSnapshotFromLive();
+        }
+    }, 1000);
 }
 
 // Capture snapshot from live feed and perform detection
 async function captureSnapshotFromLive() {
-    if (!cameraActive) return;
-    
+    if (!cameraActive || isDetecting) return;
+    isDetecting = true;
+
     const video = document.getElementById('cameraVideo');
     const canvas = document.getElementById('canvasPreview');
     const ctx = canvas.getContext('2d');
-    
+
     try {
         // Draw current frame to canvas
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        
-        updateStatus('📸 Snapshot captured - Processing...');
-        
+
+        updateStatus('⚡ Processing real-time feed...');
+
         // Convert canvas to blob for detection
         canvas.toBlob(async (blob) => {
             if (!blob) {
-                updateStatus('✗ Failed to capture snapshot');
+                isDetecting = false;
                 return;
             }
-            
+
             const formData = new FormData();
-            formData.append('frame', blob, 'snapshot.jpg');
-            formData.append('type', 'unified');
-            formData.append('save', autoSaveDetections ? 'true' : 'false');  // Save if auto-save enabled
-            
+
+            // Route to correct endpoint based on mode
+            let endpoint = '/api/camera/frame';
+            if (window.currentMode === 'medicine') {
+                endpoint = '/api/detect/medicine';
+                formData.append('image', blob, 'snapshot.jpg');
+            } else if (window.currentMode === 'currency') {
+                endpoint = '/api/detect/currency';
+                formData.append('image', blob, 'snapshot.jpg');
+            } else if (window.currentMode === 'object') {
+                endpoint = '/api/detect/objects';
+                formData.append('image', blob, 'snapshot.jpg');
+            } else {
+                formData.append('frame', blob, 'snapshot.jpg');
+                formData.append('type', 'unified');
+                formData.append('save', autoSaveDetections ? 'true' : 'false');
+            }
+
             try {
-                const response = await fetch('/api/camera/frame', {
+                const response = await fetch(endpoint, {
                     method: 'POST',
                     body: formData
                 });
-                
+
                 if (response.ok) {
                     const data = await response.json();
-                    
+
                     if (data.success) {
-                        updateStatus('✅ Detection Complete');
-                        
+                        updateStatus('✅ ' + data.result);
+
+                        // Parse response based on endpoint
+                        let detectedObjects = [];
+                        let detectedPersons = 0;
+                        if (window.currentMode === 'object' && data.objects) {
+                            detectedObjects = data.objects;
+                        } else if (window.currentMode === 'all' || !window.currentMode) {
+                            detectedObjects = data.objects || [];
+                            detectedPersons = data.persons || 0;
+                        }
+
                         // Display detection results
                         displayResult({
-                            type: data.detection_type || 'Detection',
+                            type: data.source || data.detection_type || 'Detection',
                             result: data.result,
                             confidence: data.confidence,
                             timestamp: data.timestamp,
-                            objects: data.objects,
-                            persons: data.persons,
-                            isSaved: autoSaveDetections
+                            objects: detectedObjects,
+                            persons: detectedPersons,
+                            isSaved: autoSaveDetections,
+                            isNewDetection: true
                         });
-                        
+
                         // Speak the result
-                        if (ttsEnabled) {
+                        if (ttsEnabled && data.should_speak !== false) {
                             speakDetection(data.result);
                         }
                     } else {
-                        updateStatus('✗ Detection failed: ' + data.error);
+                        updateStatus('⚡ Monitoring... (' + (data.result || 'No objects') + ')');
                     }
-                } else {
-                    updateStatus('✗ Server error in detection');
                 }
             } catch (error) {
-                console.error('Snapshot detection error:', error);
-                updateStatus('✗ Error: ' + error.message);
+                console.error('Detection error:', error);
+            } finally {
+                isDetecting = false;
             }
-        }, 'image/jpeg', 0.9);  // 90% quality
-        
+        }, 'image/jpeg', 0.8);  // 80% quality for faster real-time processing
+
     } catch (error) {
         console.error('Snapshot capture error:', error);
-        updateStatus('✗ Failed to capture snapshot');
+        isDetecting = false;
     }
 }
 
 // Update live feed button
 function updateLiveFeedButton() {
     const btn = document.getElementById('liveFeedBtn');
-    
+
     if (!btn) return;
-    
+
     if (cameraActive) {
         btn.classList.add('active');
         btn.innerHTML = '<i class="fas fa-stop-circle"></i> Stop Live Feed';
@@ -457,7 +501,7 @@ async function detectObjects(file) {
         const data = await response.json();
 
         if (data.success) {
-            const objectsList = data.objects.map(obj => 
+            const objectsList = data.objects.map(obj =>
                 `${obj.object} (${(obj.confidence * 100).toFixed(1)}%)`
             ).join(', ');
 
@@ -484,11 +528,11 @@ function displayResult(result) {
     if (result.isNewDetection === false && cameraActive) {
         return;  // Don't add duplicate to list during live detection
     }
-    
+
     const resultsList = document.getElementById('resultsList');
     const timestamp = new Date(result.timestamp);
     const icon = result.type === 'Medicine' ? '💊' : result.type === 'Currency' ? '💰' : result.type === 'Person' ? '👤' : '🎯';
-    
+
     const savedBadge = result.isSaved ? '<span class="saved-badge">✓ Saved</span>' : '';
 
     let resultHTML = `
@@ -499,19 +543,19 @@ function displayResult(result) {
                 <p class="result-type">${result.type.toUpperCase()}</p>
                 <p class="result-time">${timestamp.toLocaleTimeString()}</p>
     `;
-    
+
     if (result.confidence) {
         resultHTML += `<p class="result-confidence">🎯 ${(result.confidence * 100).toFixed(1)}% confident</p>`;
     }
-    
+
     if (result.persons && result.persons > 0) {
         resultHTML += `<p class="result-persons">👤 ${result.persons} person${result.persons > 1 ? 's' : ''} detected</p>`;
     }
-    
+
     if (savedBadge) {
         resultHTML += `${savedBadge}`;
     }
-    
+
     resultHTML += `
             </div>
         </div>
@@ -538,17 +582,17 @@ function clearResults() {
     if (resultsList) {
         resultsList.innerHTML = '<p class="placeholder">No detections yet</p>';
     }
-    
+
     const previewImage = document.getElementById('previewImage');
     if (previewImage) {
         previewImage.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="400" height="300"%3E%3Crect fill="%23f0f0f0" width="400" height="300"/%3E%3Ctext x="50%25" y="50%25" font-size="20" fill="%23999" text-anchor="middle" dominant-baseline="middle"%3ECamera Preview%3C/text%3E%3C/svg%3E';
     }
-    
+
     // Stop live detection if active
     if (cameraActive) {
         stopLiveDetection();
     }
-    
+
     updateStatus('Ready');
 }
 // Clear history from database
@@ -556,16 +600,16 @@ async function clearHistory() {
     if (!confirm('Are you sure you want to delete all history records? This cannot be undone.')) {
         return;
     }
-    
+
     try {
         updateStatus('Clearing history...');
-        
+
         const response = await fetch('/api/history/clear', {
             method: 'POST'
         });
-        
+
         const data = await response.json();
-        
+
         if (response.ok) {
             updateStatus('✅ History cleared successfully');
             alert('All history records have been deleted.');
@@ -598,13 +642,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const savedAutoSave = localStorage.getItem('autoSaveDetections');
     const savedOverlay = localStorage.getItem('showDetectionOverlay');
     const savedMode = localStorage.getItem('detectionMode');
-    
+
     if (savedTts !== null) ttsEnabled = savedTts === 'true';
     if (savedConfidence !== null) confidenceThreshold = parseFloat(savedConfidence);
     if (savedAutoSave !== null) autoSaveDetections = savedAutoSave === 'true';
     if (savedOverlay !== null) showDetectionOverlay = savedOverlay === 'true';
     if (savedMode !== null) detectionMode = savedMode;
-    
+
     // Update UI to reflect saved settings
     const ttsToggle = document.getElementById('ttsToggle');
     if (ttsToggle) {
@@ -615,19 +659,19 @@ document.addEventListener('DOMContentLoaded', () => {
             updateStatus(ttsEnabled ? '🔊 Text-to-Speech Enabled' : '🔇 Text-to-Speech Disabled');
         });
     }
-    
+
     const confidenceSlider = document.getElementById('confidenceSlider');
     if (confidenceSlider) {
         confidenceSlider.value = (confidenceThreshold * 100);
         document.getElementById('confidenceValue').textContent = (confidenceThreshold * 100).toFixed(0) + '%';
-        
+
         confidenceSlider.addEventListener('input', (e) => {
             confidenceThreshold = e.target.value / 100;
             document.getElementById('confidenceValue').textContent = e.target.value + '%';
             localStorage.setItem('confidenceThreshold', confidenceThreshold);
         });
     }
-    
+
     const autoSaveToggle = document.getElementById('autoSaveToggle');
     if (autoSaveToggle) {
         autoSaveToggle.checked = autoSaveDetections;
@@ -637,7 +681,7 @@ document.addEventListener('DOMContentLoaded', () => {
             updateStatus(autoSaveDetections ? '💾 Auto-Save Enabled' : '💾 Auto-Save Disabled');
         });
     }
-    
+
     const overlayToggle = document.getElementById('overlayToggle');
     if (overlayToggle) {
         overlayToggle.checked = showDetectionOverlay;
@@ -647,7 +691,7 @@ document.addEventListener('DOMContentLoaded', () => {
             updateStatus(showDetectionOverlay ? '👁️ Overlay Enabled' : '👁️ Overlay Disabled');
         });
     }
-    
+
     const detectionModeSelect = document.getElementById('detectionMode');
     if (detectionModeSelect) {
         detectionModeSelect.value = detectionMode;
@@ -657,7 +701,7 @@ document.addEventListener('DOMContentLoaded', () => {
             updateStatus('🎯 Detection Mode: ' + detectionMode);
         });
     }
-    
+
     // Close modal on outside click
     document.addEventListener('click', (e) => {
         const modal = document.getElementById('settingsModal');
