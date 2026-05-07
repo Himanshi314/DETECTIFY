@@ -192,9 +192,9 @@ Then open **http://localhost:5000** in your browser.
 ## 🔄 Updated Currency Model
 
 > **📌 The updated currency detection model is available at:**  
-> **[_link coming soon — to be updated_]**
+> **🔗 [Indian-Currency-Detector](https://github.com/Himanshi314/Indian-currency-detector)**
 >
-> Download the latest `.pkl` or `.h5` weights and place them in the `models/` directory to upgrade detection accuracy.
+> This repository contains the trained YOLO-based model for real-time Indian currency note detection. Download the latest weights and place them in the `models/` directory to upgrade detection accuracy.
 
 ---
 
